@@ -1,0 +1,50 @@
+server:
+  port: 8080
+spring:
+  application:
+    name: api-gateway
+  config:
+    import: "optional:configserver:http://localhost:8888"
+  cloud:
+    gateway:
+      server:
+        webflux:
+          globalcors:
+            cors-configurations:
+              '[/**]':
+                allowedOrigins: "http://localhost:3000"
+                allowedMethods: "*"
+                allowedHeaders: "*"
+          routes:
+            - id: user-service
+              uri: lb://user-service
+              predicates:
+                - Path=/api/users/**
+            - id: kyc-service
+              uri: lb://kyc-service
+              predicates:
+                - Path=/api/kyc/**
+            - id: bank-account-service
+              uri: lb://bank-account-service
+              predicates:
+                - Path=/api/accounts/**
+            - id: transaction-service
+              uri: lb://transaction-service
+              predicates:
+                - Path=/api/transactions/**
+            - id: card-payment-service
+              uri: lb://card-payment-service
+              predicates:
+                - Path=/api/cards/**,/api/payments/**
+            - id: loan-credit-service
+              uri: lb://loan-credit-service
+              predicates:
+                - Path=/api/loans/**
+            - id: financial-management-service
+              uri: lb://financial-management-service
+              predicates:
+                - Path=/api/finance/**
+            - id: ai-assistant-service
+              uri: lb://ai-assistant-service
+              predicates:
+                - Path=/api/assistant/**

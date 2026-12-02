@@ -1,0 +1,93 @@
+{
+  "realm": "digibank",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "roles": {
+    "realm": [
+      {
+        "name": "CLIENT"
+      },
+      {
+        "name": "BANK_AGENT"
+      },
+      {
+        "name": "ADMINISTRATOR"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "digibank-frontend",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "redirectUris": [
+        "http://localhost:3000/*"
+      ],
+      "webOrigins": [
+        "http://localhost:3000"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      }
+    }
+  ],
+  "users": [
+    {
+      "username": "client1",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "client1@digibank.tn",
+      "firstName": "Client1",
+      "lastName": "Demo",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "client1",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "CLIENT"
+      ]
+    },
+    {
+      "username": "agent1",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "agent1@digibank.tn",
+      "firstName": "Agent1",
+      "lastName": "Demo",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "agent1",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "BANK_AGENT"
+      ]
+    },
+    {
+      "username": "admin1",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "admin1@digibank.tn",
+      "firstName": "Admin1",
+      "lastName": "Demo",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "admin1",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "ADMINISTRATOR"
+      ]
+    }
+  ]
+}

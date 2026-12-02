@@ -1,0 +1,722 @@
+{
+  "info": {
+    "name": "DigiBank - Loan & Credit Microservice",
+    "_postman_id": "a90df234-b223-42e5-bc09-loan-credit-service",
+    "description": "Full CRUD & Advanced Business Operations (Métier Avancé) for DigiBank Loan & Credit Microservice.\n\nIncludes Keycloak auth, product management, simulation, eligibility check, application approval workflow, disbursement saga, installment management, repayment, and scheduler.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8086",
+      "type": "string"
+    },
+    {
+      "key": "keycloakUrl",
+      "value": "http://localhost:8180",
+      "type": "string"
+    },
+    {
+      "key": "clientToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "agentToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "adminToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "productId",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "applicationId",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "loanItemId",
+      "value": "1",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "0. Authentication (Keycloak Direct Grants)",
+      "item": [
+        {
+          "name": "Login as Client (client1)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "if (jsonData.access_token) {",
+                  "    pm.collectionVariables.set('clientToken', jsonData.access_token);",
+                  "    console.log('clientToken saved');",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "client_id", "value": "digibank-frontend", "type": "text" },
+                { "key": "grant_type", "value": "password", "type": "text" },
+                { "key": "username", "value": "client1", "type": "text" },
+                { "key": "password", "value": "client1", "type": "text" }
+              ]
+            },
+            "url": {
+              "raw": "{{keycloakUrl}}/realms/digibank/protocol/openid-connect/token",
+              "host": ["{{keycloakUrl}}"],
+              "path": ["realms", "digibank", "protocol", "openid-connect", "token"]
+            }
+          }
+        },
+        {
+          "name": "Login as Bank Agent (agent1)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "if (jsonData.access_token) {",
+                  "    pm.collectionVariables.set('agentToken', jsonData.access_token);",
+                  "    console.log('agentToken saved');",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "client_id", "value": "digibank-frontend", "type": "text" },
+                { "key": "grant_type", "value": "password", "type": "text" },
+                { "key": "username", "value": "agent1", "type": "text" },
+                { "key": "password", "value": "agent1", "type": "text" }
+              ]
+            },
+            "url": {
+              "raw": "{{keycloakUrl}}/realms/digibank/protocol/openid-connect/token",
+              "host": ["{{keycloakUrl}}"],
+              "path": ["realms", "digibank", "protocol", "openid-connect", "token"]
+            }
+          }
+        },
+        {
+          "name": "Login as Administrator (admin1)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "if (jsonData.access_token) {",
+                  "    pm.collectionVariables.set('adminToken', jsonData.access_token);",
+                  "    console.log('adminToken saved');",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "client_id", "value": "digibank-frontend", "type": "text" },
+                { "key": "grant_type", "value": "password", "type": "text" },
+                { "key": "username", "value": "admin1", "type": "text" },
+                { "key": "password", "value": "admin1", "type": "text" }
+              ]
+            },
+            "url": {
+              "raw": "{{keycloakUrl}}/realms/digibank/protocol/openid-connect/token",
+              "host": ["{{keycloakUrl}}"],
+              "path": ["realms", "digibank", "protocol", "openid-connect", "token"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "1. Loan Products (CRUD)",
+      "item": [
+        {
+          "name": "Create Loan Product - Personal (Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "if (jsonData.id) {",
+                  "    pm.collectionVariables.set('productId', jsonData.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"PERSO_01\",\n  \"name\": \"Prêt Personnel Express\",\n  \"interestRate\": 5.50,\n  \"minAmount\": 1000.00,\n  \"maxAmount\": 25000.00,\n  \"minDurationMonths\": 6,\n  \"maxDurationMonths\": 48,\n  \"active\": true\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/loans/products",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "loans", "products"]
+            }
+          }
+        },
+        {
+          "name": "Create Loan Product - Auto (Admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"AUTO_01\",\n  \"name\": \"Crédit Auto & Mobilité\",\n  \"interestRate\": 4.25,\n  \"minAmount\": 5000.00,\n  \"maxAmount\": 60000.00,\n  \"minDurationMonths\": 12,\n  \"maxDurationMonths\": 72,\n  \"active\": true\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/loans/products",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "loans", "products"]
+            }
+          }
+        },
+        {
+          "name": "List Active Products (Public/Client)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/loans/products/active",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "loans", "products", "active"]
+            }
+          }
+        },
+        {
+          "name": "Get Product by ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/loans/products/{{productId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "loans", "products", "{{productId}}"]
+            }
+          }
+        },
+        {
+          "name": "Get Product by Code",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/loans/products/code/PERSO_01",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "loans", "products", "code", "PERSO_01"]
+            }
+          }
+        },
+        {
+          "name": "Update Product (Admin)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Prêt Personnel Rénové & Express\",\n  \"interestRate\": 5.25,\n  \"minAmount\": 1000.00,\n  \"maxAmount\": 30000.00,\n  \"minDurationMonths\": 6,\n  \"maxDurationMonths\": 48,\n  \"active\": true\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/loans/products/{{productId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "loans", "products", "{{productId}}"]
+            }
+          }
+        },
+        {
+          "name": "Deactivate Product (Admin)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/loans/products/{{productId}}/deactivate",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "loans", "products", "{{productId}}", "deactivate"]
+            }
+          }
+        },
+        {
+          "name": "Activate Product (Admin)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/loans/products/{{productId}}/activate",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "loans", "products", "{{productId}}", "activate"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Loan Simulation (Calculateur & Tableau d'Amortissement)",
+      "item": [
+        {
+          "name": "Simulate Loan (Amortization Schedule)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{clientToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productId\": {{productId}},\n  \"amount\": 10000.00,\n  \"durationMonths\": 12\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/loans/simulation",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "loans", "simulation"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Loan Applications & Eligibility (Client)",
+      "item": [
+        {
+          "name": "Submit Eligible Application (Client)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "if (jsonData.id) {",
+                  "    pm.collectionVariables.set('applicationId', jsonData.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{clientToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productId\": {{productId}},\n  \"accountId\": 101,\n  \"requestedAmount\": 12000.00,\n  \"durationMonths\": 24,\n  \"purpose\": \"Achat mobilier et aménagement\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/loans/applications",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "loans", "applications"]
+            }
+          }
+        },
+        {
+          "name": "Submit Ineligible Application (Amount Exceeds Max)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{clientToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productId\": {{productId}},\n  \"accountId\": 101,\n  \"requestedAmount\": 95000.00,\n  \"durationMonths\": 24,\n  \"purpose\": \"Projet hors limite\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/loans/applications",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "loans", "applications"]
+            }
+          }
+        },
+        {
+          "name": "Get My Applications (Client)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{clientToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/loans/applications/my",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "loans", "applications", "my"]
+            }
+          }
+        },
+        {
+          "name": "Get Application by ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{clientToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/loans/applications/{{applicationId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "loans", "applications", "{{applicationId}}"]
+            }
+          }
+        },
+        {
+          "name": "Get Application Status History",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{clientToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/loans/applications/{{applicationId}}/history",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "loans", "applications", "{{applicationId}}", "history"]
+            }
+          }
+        },
+        {
+          "name": "Reapply for Loan (After Ineligible or Rejected)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{clientToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"previousApplicationId\": {{applicationId}},\n  \"requestedAmount\": 8000.00,\n  \"durationMonths\": 18,\n  \"purpose\": \"Demande réajustée avec montant réduit\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/loans/applications/reapply",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "loans", "applications", "reapply"]
+            }
+          }
+        },
+        {
+          "name": "Withdraw Application (Client)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{clientToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/loans/applications/{{applicationId}}/withdraw",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "loans", "applications", "{{applicationId}}", "withdraw"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Approval Workflow & Decisions (Bank Agent / Admin)",
+      "item": [
+        {
+          "name": "List All Applications (Bank Agent)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{agentToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/loans/applications?status=SUBMITTED",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "loans", "applications"],
+              "query": [
+                { "key": "status", "value": "SUBMITTED" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Start Review (Bank Agent)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{agentToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/loans/applications/{{applicationId}}/review",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "loans", "applications", "{{applicationId}}", "review"]
+            }
+          }
+        },
+        {
+          "name": "Approve Application (Creates LoanItem + Installments + Outbox)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{agentToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"approved\": true,\n  \"comment\": \"Profil financier et KYC validés. Prêt accordé avec succès.\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/loans/applications/{{applicationId}}/decision",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "loans", "applications", "{{applicationId}}", "decision"]
+            }
+          }
+        },
+        {
+          "name": "Reject Application (Bank Agent)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{agentToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"approved\": false,\n  \"comment\": \"Capacité de remboursement insuffisante pour le montant sollicité.\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/loans/applications/{{applicationId}}/decision",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "loans", "applications", "{{applicationId}}", "decision"]
+            }
+          }
+        },
+        {
+          "name": "Get Application Decision",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{agentToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/loans/applications/{{applicationId}}/decision",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "loans", "applications", "{{applicationId}}", "decision"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Loan Items, Disbursement Saga & Repayments",
+      "item": [
+        {
+          "name": "List All Loan Items (Bank Agent)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "if (jsonData.content && jsonData.content.length > 0) {",
+                  "    pm.collectionVariables.set('loanItemId', jsonData.content[0].id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{agentToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/loans/items",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "loans", "items"]
+            }
+          }
+        },
+        {
+          "name": "Get Loan Item Details",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{agentToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/loans/items/{{loanItemId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "loans", "items", "{{loanItemId}}"]
+            }
+          }
+        },
+        {
+          "name": "Get Installments Schedule for Loan Item",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{clientToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/loans/items/{{loanItemId}}/installments",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "loans", "items", "{{loanItemId}}", "installments"]
+            }
+          }
+        },
+        {
+          "name": "Disburse Loan (Saga Step: Activate)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{agentToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/loans/items/{{loanItemId}}/disburse",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "loans", "items", "{{loanItemId}}", "disburse"]
+            }
+          }
+        },
+        {
+          "name": "Cancel Disbursement (Saga Compensation)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{agentToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Bank account credit transaction failed\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/loans/items/{{loanItemId}}/cancel-disbursement",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "loans", "items", "{{loanItemId}}", "cancel-disbursement"]
+            }
+          }
+        },
+        {
+          "name": "Register Monthly Payment (Repayment)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{clientToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 529.28\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/loans/items/{{loanItemId}}/payments",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "loans", "items", "{{loanItemId}}", "payments"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Administration & Operations",
+      "item": [
+        {
+          "name": "Detect Late Installments (Trigger Scheduler)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/loans/admin/detect-late-installments",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "loans", "admin", "detect-late-installments"]
+            }
+          }
+        },
+        {
+          "name": "Retry Failed Outbox Events",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/loans/admin/retry-outbox",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "loans", "admin", "retry-outbox"]
+            }
+          }
+        },
+        {
+          "name": "Actuator Health Check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/actuator/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["actuator", "health"]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
