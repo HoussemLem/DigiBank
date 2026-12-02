@@ -1,0 +1,3 @@
+spring:
+  mongodb:
+    uri: mongodb://digibank:digibank@localhost:27017/ai_db?authSource=admin
