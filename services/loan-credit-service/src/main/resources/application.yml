@@ -1,7 +1,75 @@
 server:
   port: 8086
+
 spring:
   application:
     name: loan-credit-service
   config:
     import: "optional:configserver:http://localhost:8888"
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/loan_db}
+    username: ${SPRING_DATASOURCE_USERNAME:digibank}
+    password: ${SPRING_DATASOURCE_PASSWORD:digibank}
+  sql:
+    init:
+      mode: always
+      continue-on-error: true
+  jpa:
+    defer-datasource-initialization: true
+    hibernate:
+      ddl-auto: ${SPRING_JPA_HIBERNATE_DDL_AUTO:update}
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        format_sql: true
+    open-in-view: false
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/digibank}
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      group-id: loan-credit-service
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: "*"
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+
+loan:
+  eligibility:
+    max-active-loans: 2
+    kyc-check-enabled: true
+  kyc:
+    fallback:
+      verified: true
+  scheduler:
+    late-check-cron: "0 0 1 * * ?"
+  outbox:
+    poll-delay-ms: 5000
+  kafka:
+    topic:
+      loan-approved: loan-approved
+      kyc-verified: kyc-verified
+      user-status-changed: user-status-changed
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+eureka:
+  instance:
+    prefer-ip-address: true
+  client:
+    enabled: ${EUREKA_CLIENT_ENABLED:true}
+    register-with-eureka: ${EUREKA_CLIENT_REGISTER:true}
+    fetch-registry: ${EUREKA_CLIENT_FETCH:true}
+    service-url:
+      defaultZone: ${EUREKA_SERVER_URL:http://localhost:8761/eureka/}
