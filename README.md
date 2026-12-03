@@ -72,5 +72,9 @@ The `/ping` controller in each service is temporary: delete it when you add real
 ## Known points to verify on first run
 - Spring Boot 4 / Spring Cloud 2025.1 are recent: if Maven cannot resolve an artifact, check its
   name on https://start.spring.io (starters were renamed in Boot 4).
-- The Config Server reads `../config-repo`: start it from the repository root or from its own folder.
+- The Config Server looks in both `../config-repo` and `./config-repo`, so it works when started from
+  the repository root (IntelliJ) or from its own folder (`mvn spring-boot:run`). Check it with
+  http://localhost:8888/api-gateway/default: `propertySources` must not be empty.
+- The gateway needs port 8080. On Windows, an Oracle XE install keeps it busy (`TNSLSNR`); stop the
+  `OracleXETNSListener` service (administrator PowerShell: `Stop-Service OracleXETNSListener`) before the demo.
 - Database schemas are created by `ddl-auto: update` for now. Move to Flyway migrations before the demo.

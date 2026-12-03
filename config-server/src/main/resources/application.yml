@@ -9,8 +9,10 @@ spring:
     config:
       server:
         native:
-          # Run the server from the config-server folder (IDE or mvn spring-boot:run)
-          search-locations: file:../config-repo
+          # Relative paths depend on the working directory: ../config-repo when started from
+          # config-server/ (mvn spring-boot:run), ./config-repo when started from the repository
+          # root (default IntelliJ run configuration). Both are listed so either way works.
+          search-locations: file:../config-repo/, file:./config-repo/
 eureka:
   client:
     service-url:

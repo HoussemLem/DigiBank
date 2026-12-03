@@ -5,6 +5,13 @@ spring:
     name: api-gateway
   config:
     import: "optional:configserver:http://localhost:8888"
+  # Also served by config-repo/application.yml; kept here so the gateway still starts
+  # (and validates tokens) when the config server is down or not reachable.
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/digibank}
   cloud:
     gateway:
       server:
