@@ -1,13 +1,13 @@
 # transaction-service — Transfer (Virement)
 
-Port **8084** · Eureka name **transaction-service** · Gateway route `/api/transactions/**` · PostgreSQL `transaction_db`
+Port **8084** · Eureka name **transaction-service** · Gateway route `/api/transactions/**` · MySQL `transaction_db` (Docker MySQL, port 3307)
 
 ## Run
 ```bash
 # with the full stack (docker compose up -d, then discovery-server, config-server, api-gateway)
 mvn -pl services/transaction-service spring-boot:run
 
-# alone on a laptop, WITHOUT Docker (H2 in memory, no Keycloak, still registers in Eureka)
+# alone on a laptop, WITHOUT Docker (MySQL from XAMPP on 3306, no Keycloak, still registers in Eureka)
 mvn -pl services/transaction-service spring-boot:run -Dspring-boot.run.profiles=local
 ```
 Test console: http://localhost:8084 (profile `local`).

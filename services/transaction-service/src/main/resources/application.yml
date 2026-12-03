@@ -7,7 +7,7 @@ spring:
     import: "optional:configserver:http://localhost:8888"
   # Default values; the Config Server (config-repo/transaction-service.yml) gives the same ones.
   datasource:
-    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/transaction_db}
+    url: ${SPRING_DATASOURCE_URL:jdbc:mysql://localhost:3307/transaction_db}
     username: ${SPRING_DATASOURCE_USERNAME:digibank}
     password: ${SPRING_DATASOURCE_PASSWORD:digibank}
   jpa:

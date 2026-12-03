@@ -1,5 +1,7 @@
 CREATE DATABASE IF NOT EXISTS user_db;
 CREATE DATABASE IF NOT EXISTS card_db;
+CREATE DATABASE IF NOT EXISTS transaction_db;
 GRANT ALL PRIVILEGES ON user_db.* TO 'digibank'@'%';
 GRANT ALL PRIVILEGES ON card_db.* TO 'digibank'@'%';
+GRANT ALL PRIVILEGES ON transaction_db.* TO 'digibank'@'%';
 FLUSH PRIVILEGES;
