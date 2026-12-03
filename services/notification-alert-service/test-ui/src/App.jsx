@@ -36,7 +36,7 @@ function initialTheme() {
 }
 
 function useHealth() {
-  const [health, setHealth] = useState({ service: null, keycloak: null });
+  const [health, setHealth] = useState({ gateway: null, service: null, keycloak: null });
   const check = useCallback(async () => {
     const probe = async (url, ok) => {
       try {
@@ -46,11 +46,12 @@ function useHealth() {
         return false;
       }
     };
-    const [service, keycloak] = await Promise.all([
+    const [gateway, service, keycloak] = await Promise.all([
+      probe('/gateway/actuator/health', (j) => j.status === 'UP'),
       probe('/actuator/health', (j) => j.status === 'UP'),
       probe('/realms/digibank/.well-known/openid-configuration', (j) => Boolean(j.issuer)),
     ]);
-    setHealth({ service, keycloak });
+    setHealth({ gateway, service, keycloak });
   }, []);
   usePolling(check, 10_000);
   return health;
@@ -178,6 +179,10 @@ export default function App() {
             ))}
           </nav>
           <div className="sidebar-footer" aria-label="Health">
+            <div className="health-row">
+              <span className={`dot ${health.gateway === null ? '' : health.gateway ? 'up' : 'down'}`} aria-hidden="true" />
+              Gateway :8080 {health.gateway === null ? '…' : health.gateway ? 'up' : 'down'}
+            </div>
             <div className="health-row">
               <span className={`dot ${health.service === null ? '' : health.service ? 'up' : 'down'}`} aria-hidden="true" />
               Service :8087 {health.service === null ? '…' : health.service ? 'up' : 'down'}

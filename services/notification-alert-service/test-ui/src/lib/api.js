@@ -45,8 +45,16 @@ export function useApi() {
         try {
           data = JSON.parse(text);
         } catch {
-          data = { message: text.slice(0, 500) };
+          data = text.trimStart().startsWith('<')
+            ? {
+                message: `Got an HTML page instead of JSON (HTTP ${status}): the API gateway is not answering on `
+                  + ':8080, or another program uses that port (e.g. Oracle XE listener).',
+              }
+            : { message: text.slice(0, 500) };
         }
+      }
+      if ((status === 502 || status === 504) && !data?.error) {
+        data = { message: `HTTP ${status}: the gateway or the service behind it is not reachable.` };
       }
       if (!response.ok) {
         if (status === 401 && !data) data = { message: 'Unauthorized: the token was refused.' };

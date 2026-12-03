@@ -62,7 +62,10 @@ management:
 
 eureka:
   instance:
-    prefer-ip-address: true
+    # Single-machine setup: register as localhost instead of the first network card's IP
+    # (on Windows that can be a VMware/WSL virtual adapter). Override with EUREKA_INSTANCE_HOSTNAME.
+    prefer-ip-address: false
+    hostname: ${EUREKA_INSTANCE_HOSTNAME:localhost}
   client:
     enabled: ${EUREKA_CLIENT_ENABLED:true}
     register-with-eureka: ${EUREKA_CLIENT_REGISTER:true}

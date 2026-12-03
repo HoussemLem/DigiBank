@@ -4,7 +4,7 @@ A small React app for testing `notification-alert-service` by hand. It's a devel
 
 ## Run
 
-Start the infrastructure (`docker compose up -d`) and the notification service (port 8087), then:
+Start the infrastructure (`docker compose up -d`), then discovery-server, config-server, api-gateway and the notification service, then:
 
 ```bash
 cd services/notification-alert-service/test-ui
@@ -18,10 +18,11 @@ The dev server forwards the browser's calls, so there is no CORS setup to do:
 
 | Path | Goes to |
 |---|---|
-| `/api`, `/actuator` | the service, `http://localhost:8087` |
+| `/api` | the API gateway, `http://localhost:8080`, which finds the service through Eureka |
+| `/actuator` | the service itself, `http://localhost:8087` (health check) |
 | `/realms` | Keycloak, `http://localhost:8180` |
 
-To go through the API gateway instead, set `VITE_API_TARGET=http://localhost:8080` before `npm run dev`.
+To skip the gateway and call the service directly, set `VITE_API_TARGET=http://localhost:8087` before `npm run dev`.
 
 ## Pages
 

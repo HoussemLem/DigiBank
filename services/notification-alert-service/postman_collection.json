@@ -2,11 +2,11 @@
   "info": {
     "name": "DigiBank - Notification & Alert Microservice",
     "_postman_id": "b3f6a0c2-7d41-4e7b-9a55-notification-alert",
-    "description": "CRUD and advanced business operations of the Notification & Alert service (port 8087).\n\nRun '0. Authentication' first: tokens and the client's Keycloak user id (sub) are stored in collection variables.\nThrough the gateway, set baseUrl to http://localhost:8080.",
+    "description": "CRUD and advanced business operations of the Notification & Alert service.\n\nRun '0. Authentication' first: tokens and the client's Keycloak user id (sub) are stored in collection variables.\nbaseUrl goes through the API gateway (http://localhost:8080 -> Eureka -> service). To call the service directly, set baseUrl to http://localhost:8087.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
-    { "key": "baseUrl", "value": "http://localhost:8087", "type": "string" },
+    { "key": "baseUrl", "value": "http://localhost:8080", "type": "string" },
     { "key": "keycloakUrl", "value": "http://localhost:8180", "type": "string" },
     { "key": "clientToken", "value": "", "type": "string" },
     { "key": "agentToken", "value": "", "type": "string" },
