@@ -1,0 +1,120 @@
+### Variables d'environnement
+@directUrl = http://localhost:8082/api/kyc
+@gatewayUrl = http://localhost:8080/api/kyc
+@requestId = REMPLACER_PAR_ID_KYC
+@userId = user-10
+@reviewerId = agent-1
+# Token JWT optionnel si la Gateway ou SecurityConfig exige une authentification Bearer
+@token = REMPLACER_PAR_JWT
+
+###############################################################################
+### 1. APPELS DIRECTS VERS KYC-SERVICE (PORT 8082)
+###############################################################################
+
+### [Direct] Créer une demande KYC (201 Created)
+POST {{directUrl}}/requests
+Content-Type: application/json
+
+{
+  "userId": "{{userId}}"
+}
+
+### [Direct] Lister toutes les demandes KYC (200 OK)
+GET {{directUrl}}/requests
+
+### [Direct] Filtrer les demandes KYC par statut (200 OK)
+GET {{directUrl}}/requests?status=PENDING
+
+### [Direct] Consulter une demande KYC par ID (200 OK / 404)
+GET {{directUrl}}/requests/{{requestId}}
+
+### [Direct] Consulter le statut KYC d'un utilisateur (200 OK / 404)
+GET {{directUrl}}/users/{{userId}}/status
+
+### [Direct] Ajouter un document justificatif à une demande PENDING (201 Created)
+POST {{directUrl}}/requests/{{requestId}}/documents
+Content-Type: application/json
+
+{
+  "type": "CIN",
+  "fileName": "cin_recto_verso.pdf",
+  "storagePath": "/uploads/kyc/{{userId}}/cin_recto_verso.pdf"
+}
+
+### [Direct] Soumettre la demande pour vérification : PENDING -> UNDER_REVIEW (200 OK)
+PUT {{directUrl}}/requests/{{requestId}}/submit
+
+### [Direct] Approuver la demande : UNDER_REVIEW -> VERIFIED (200 OK)
+PUT {{directUrl}}/requests/{{requestId}}/approve?reviewerId={{reviewerId}}
+
+### [Direct] Rejeter la demande : UNDER_REVIEW -> REJECTED (200 OK)
+PUT {{directUrl}}/requests/{{requestId}}/reject?reviewerId={{reviewerId}}
+Content-Type: application/json
+
+{
+  "reason": "Photo du document floue et date de validité expirée"
+}
+
+### [Direct] Supprimer une demande KYC (204 No Content / 404)
+DELETE {{directUrl}}/requests/{{requestId}}
+
+###############################################################################
+### 2. APPELS VIA L'API GATEWAY (PORT 8080)
+###############################################################################
+
+### [Gateway] Créer une demande KYC (201 Created)
+POST {{gatewayUrl}}/requests
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "userId": "{{userId}}"
+}
+
+### [Gateway] Lister toutes les demandes KYC (200 OK)
+GET {{gatewayUrl}}/requests
+Authorization: Bearer {{token}}
+
+### [Gateway] Filtrer les demandes KYC par statut (200 OK)
+GET {{gatewayUrl}}/requests?status=PENDING
+Authorization: Bearer {{token}}
+
+### [Gateway] Consulter une demande KYC par ID (200 OK / 404)
+GET {{gatewayUrl}}/requests/{{requestId}}
+Authorization: Bearer {{token}}
+
+### [Gateway] Consulter le statut KYC d'un utilisateur (200 OK / 404)
+GET {{gatewayUrl}}/users/{{userId}}/status
+Authorization: Bearer {{token}}
+
+### [Gateway] Ajouter un document justificatif à une demande PENDING (201 Created)
+POST {{gatewayUrl}}/requests/{{requestId}}/documents
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "type": "CIN",
+  "fileName": "cin_recto_verso.pdf",
+  "storagePath": "/uploads/kyc/{{userId}}/cin_recto_verso.pdf"
+}
+
+### [Gateway] Soumettre la demande pour vérification : PENDING -> UNDER_REVIEW (200 OK)
+PUT {{gatewayUrl}}/requests/{{requestId}}/submit
+Authorization: Bearer {{token}}
+
+### [Gateway] Approuver la demande : UNDER_REVIEW -> VERIFIED (200 OK)
+PUT {{gatewayUrl}}/requests/{{requestId}}/approve?reviewerId={{reviewerId}}
+Authorization: Bearer {{token}}
+
+### [Gateway] Rejeter la demande : UNDER_REVIEW -> REJECTED (200 OK)
+PUT {{gatewayUrl}}/requests/{{requestId}}/reject?reviewerId={{reviewerId}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "reason": "Photo du document floue et date de validité expirée"
+}
+
+### [Gateway] Supprimer une demande KYC (204 No Content / 404)
+DELETE {{gatewayUrl}}/requests/{{requestId}}
+Authorization: Bearer {{token}}
