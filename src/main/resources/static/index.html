@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Console Card & Payment</title>
+    <style>
+        :root{--bg:#f3f5f4;--panel:#fff;--ink:#16221d;--mute:#5d6b65;--line:#d5dcd8;--accent:#0f6b52;--accent-ink:#fff;--bad:#b3261e;--ok:#0f6b52;--warn:#9a6700}
+        @media (prefers-color-scheme:dark){:root{--bg:#121816;--panel:#1b2420;--ink:#e6eee9;--mute:#93a39b;--line:#2e3b35;--accent:#3fbf97;--accent-ink:#06221a;--bad:#ff8b82;--ok:#3fbf97;--warn:#e3b341}}
+        *{box-sizing:border-box}
+        body{margin:0;font:15px/1.5 "Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+        header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 20px;background:var(--panel);border-bottom:1px solid var(--line)}
+        h1{font:600 18px/1.2 Georgia,serif;margin:0}
+        .base{display:flex;align-items:center;gap:8px;color:var(--mute)}
+        .base input{width:230px}
+        main{max-width:1180px;margin:0 auto;padding:16px 20px 40px}
+        nav{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:16px}
+        nav button{background:none;border:0;border-bottom:3px solid transparent;padding:10px 16px;font:inherit;color:var(--mute);cursor:pointer}
+        nav button.on{color:var(--ink);border-color:var(--accent);font-weight:600}
+        section{display:none}section.on{display:block}
+        .card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px;margin-bottom:16px}
+        h2{font:600 15px/1.2 "Segoe UI",sans-serif;margin:0 0 10px}
+        form{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end}
+        label{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--mute)}
+        label.chk{flex-direction:row;align-items:center;gap:6px;padding-bottom:8px}
+        input,select{font:inherit;padding:7px 8px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink);width:100%}
+        input[type=checkbox]{width:auto}
+        button.b{font:inherit;padding:7px 12px;border-radius:4px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+        button.b:hover{border-color:var(--accent)}
+        button.p{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+        button.d{color:var(--bad)}
+        :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+        .scroll{overflow-x:auto}
+        table{border-collapse:collapse;width:100%;font-size:14px}
+        th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+        th{color:var(--mute);font-weight:600}
+        td.act{display:flex;gap:4px;flex-wrap:wrap}
+        td.act .b{padding:3px 8px;font-size:13px}
+        .tag{padding:1px 8px;border-radius:10px;font-size:12px;border:1px solid currentColor}
+        .ACTIVE,.COMPLETED{color:var(--ok)}.PENDING{color:var(--warn)}.BLOCKED,.FAILED,.CANCELLED,.EXPIRED{color:var(--bad)}
+        .empty{color:var(--mute);padding:10px 0}
+        .row{display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
+        .row input{width:140px}
+        #log{font:13px/1.45 Consolas,monospace;max-height:260px;overflow:auto;white-space:pre-wrap;margin:0}
+        #log .e{border-bottom:1px solid var(--line);padding:6px 0}
+        .s2{color:var(--ok)}.s4,.s5,.sE{color:var(--bad)}
+    </style>
+</head>
+<body>
+<header>
+    <h1>Console Card &amp; Payment</h1>
+    <div class="base"><label for="base" style="flex-direction:row;align-items:center">URL du service</label><input id="base" value="http://localhost:8085"></div>
+</header>
+<main>
+    <nav>
+        <button class="on" data-t="types">Types de carte</button>
+        <button data-t="cards">Cartes</button>
+        <button data-t="pays">Paiements</button>
+    </nav>
+
+    <section id="types" class="on">
+        <div class="card"><h2 id="tTitle">Ajouter un type de carte</h2>
+            <form id="tForm">
+                <input type="hidden" id="tId">
+                <label>Nom<input id="tName" required placeholder="Visa Classic"></label>
+                <label>Frais annuels<input id="tFee" type="number" step="0.01" required value="30"></label>
+                <label>Plafond journalier<input id="tDay" type="number" step="0.01" required value="1000"></label>
+                <label>Plafond mensuel<input id="tMon" type="number" step="0.01" required value="5000"></label>
+                <div><button class="b p" type="submit" id="tSave">Ajouter</button> <button class="b" type="button" id="tCancel" hidden>Annuler</button></div>
+            </form>
+        </div>
+        <div class="card"><div class="row"><h2 style="margin:0">Types de carte</h2><button class="b" onclick="loadTypes()">Actualiser</button></div><div class="scroll" id="tList"></div></div>
+    </section>
+
+    <section id="cards">
+        <div class="card"><h2 id="cTitle">Créer une carte</h2>
+            <form id="cForm">
+                <input type="hidden" id="cId">
+                <label>ID compte<input id="cAcc" type="number" required value="1"></label>
+                <label>ID client<input id="cCli" type="number" required value="1"></label>
+                <label>Titulaire<input id="cHold" required placeholder="Dhia Test"></label>
+                <label>Type de carte<select id="cType" required></select></label>
+                <label>Plafond jour (option)<input id="cDay" type="number" step="0.01"></label>
+                <label>Plafond mois (option)<input id="cMon" type="number" step="0.01"></label>
+                <label class="chk"><input id="cOnl" type="checkbox" checked> Paiement en ligne</label>
+                <div><button class="b p" type="submit" id="cSave">Créer</button> <button class="b" type="button" id="cCancel" hidden>Annuler</button></div>
+            </form>
+        </div>
+        <div class="card">
+            <div class="row"><h2 style="margin:0">Cartes</h2>
+                <input id="cFilter" type="number" placeholder="ID client" aria-label="Filtrer par ID client">
+                <button class="b" onclick="loadCards(true)">Filtrer</button>
+                <button class="b" onclick="cFilter.value='';loadCards()">Tout afficher</button></div>
+            <div class="scroll" id="cList"></div>
+        </div>
+        <div class="card" id="hCard" hidden><div class="row"><h2 style="margin:0" id="hTitle">Historique</h2><button class="b" onclick="hCard.hidden=true">Fermer</button></div><div class="scroll" id="hList"></div></div>
+    </section>
+
+    <section id="pays">
+        <div class="card"><h2>Créer un paiement</h2>
+            <form id="pForm">
+                <label>Carte<select id="pCard" required></select></label>
+                <label>Montant<input id="pAmt" type="number" step="0.01" required value="150"></label>
+                <label>Devise<input id="pCur" required value="TND" maxlength="3"></label>
+                <label>Commerçant<input id="pMer" placeholder="Amazon"></label>
+                <div><button class="b p" type="submit">Payer</button></div>
+            </form>
+        </div>
+        <div class="card">
+            <div class="row"><h2 style="margin:0">Paiements</h2>
+                <input id="pFilter" type="number" placeholder="ID carte" aria-label="Filtrer par ID carte">
+                <button class="b" onclick="loadPays(true)">Filtrer</button>
+                <button class="b" onclick="pFilter.value='';loadPays()">Tout afficher</button></div>
+            <div class="scroll" id="pList"></div>
+        </div>
+    </section>
+
+    <div class="card"><div class="row"><h2 style="margin:0">Journal des requêtes</h2><button class="b" onclick="log_.innerHTML=''">Vider</button></div><div id="log"></div></div>
+</main>
+
+<script>
+    const $ = id => document.getElementById(id);
+    const log_ = $('log');
+    const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+    const num = v => v === '' ? undefined : parseFloat(v);
+    const tag = s => `<span class="tag ${s}">${s}</span>`;
+
+    async function api(method, url, body) {
+      const base = $('base').value.replace(/\/$/, '');
+      let status, data, ok = false;
+      try {
+        const r = await fetch(base + url, {method, headers: body ? {'Content-Type':'application/json'} : {}, body: body ? JSON.stringify(body) : undefined});
+        status = r.status; ok = r.ok;
+        const t = await r.text();
+        try { data = t ? JSON.parse(t) : null } catch { data = t }
+      } catch (e) {
+        status = 'Erreur réseau';
+        data = 'Service injoignable. Vérifie qu’il tourne sur ' + base + ' et que la configuration CORS est en place.';
+      }
+      const cls = typeof status === 'number' ? 's' + String(status)[0] : 'sE';
+      const e = document.createElement('div'); e.className = 'e';
+      const preview = data == null ? '' : JSON.stringify(data, null, 2);
+      e.innerHTML = `<b class="${cls}">${status}</b> ${method} ${esc(url)}\n${esc(preview.length > 700 ? preview.slice(0,700) + '…' : preview)}`;
+      log_.prepend(e);
+      return ok ? (data ?? true) : null;
+    }
+
+    document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+      document.querySelectorAll('nav button, section').forEach(x => x.classList.remove('on'));
+      b.classList.add('on'); $(b.dataset.t).classList.add('on');
+      if (b.dataset.t === 'cards') { loadTypes(); loadCards(); }
+      if (b.dataset.t === 'pays') { fillCards(); loadPays(); }
+    });
+
+    /* ---------- Types de carte ---------- */
+    let types = [];
+    async function loadTypes() {
+      const d = await api('GET', '/api/card-types'); if (!d) return;
+      types = d;
+      $('tList').innerHTML = d.length ? `<table><tr><th>ID</th><th>Nom</th><th>Frais</th><th>Jour</th><th>Mois</th><th></th></tr>${d.map(t =>
+        `<tr><td>${t.id}</td><td>${esc(t.name)}</td><td>${t.annualFee}</td><td>${t.defaultDailyLimit}</td><td>${t.defaultMonthlyLimit}</td>
+        <td class="act"><button class="b" onclick="editType(${t.id})">Modifier</button><button class="b d" onclick="delType(${t.id})">Supprimer</button></td></tr>`).join('')}</table>`
+        : '<div class="empty">Aucun type de carte. Ajoute-en un avec le formulaire.</div>';
+      $('cType').innerHTML = d.map(t => `<option value="${t.id}">${esc(t.name)} (#${t.id})</option>`).join('');
+    }
+    $('tForm').onsubmit = async e => {
+      e.preventDefault();
+      const body = {name: $('tName').value, annualFee: num($('tFee').value), defaultDailyLimit: num($('tDay').value), defaultMonthlyLimit: num($('tMon').value)};
+      const id = $('tId').value;
+      const r = id ? await api('PUT', '/api/card-types/' + id, body) : await api('POST', '/api/card-types', body);
+      if (r) { resetType(); loadTypes(); }
+    };
+    function editType(id) {
+      const t = types.find(x => x.id === id);
+      $('tId').value = id; $('tName').value = t.name; $('tFee').value = t.annualFee; $('tDay').value = t.defaultDailyLimit; $('tMon').value = t.defaultMonthlyLimit;
+      $('tTitle').textContent = 'Modifier le type #' + id; $('tSave').textContent = 'Enregistrer'; $('tCancel').hidden = false;
+      window.scrollTo({top: 0, behavior: 'smooth'});
+    }
+    function resetType() { $('tForm').reset(); $('tId').value = ''; $('tTitle').textContent = 'Ajouter un type de carte'; $('tSave').textContent = 'Ajouter'; $('tCancel').hidden = true; }
+    $('tCancel').onclick = resetType;
+    async function delType(id) { if (confirm('Supprimer le type #' + id + ' ?') && await api('DELETE', '/api/card-types/' + id)) loadTypes(); }
+
+    /* ---------- Cartes ---------- */
+    let cards = [];
+    async function loadCards(filter) {
+      const cli = $('cFilter').value;
+      const d = await api('GET', filter && cli ? '/api/cards/client/' + cli : '/api/cards'); if (!d) return;
+      cards = d;
+      $('cList').innerHTML = d.length ? `<table><tr><th>ID</th><th>Numéro</th><th>Titulaire</th><th>Client</th><th>Compte</th><th>Type</th><th>Statut</th><th>Jour</th><th>Mois</th><th>En ligne</th><th>Expire</th><th></th></tr>${d.map(c =>
+        `<tr><td>${c.id}</td><td>${esc(c.cardNumber)}</td><td>${esc(c.holderName)}</td><td>${c.clientId}</td><td>${c.accountId}</td><td>${esc(c.cardType?.name)}</td><td>${tag(c.status)}</td><td>${c.dailyLimit ?? ''}</td><td>${c.monthlyLimit ?? ''}</td><td>${c.onlinePaymentEnabled ? 'oui' : 'non'}</td><td>${c.expiryDate ?? ''}</td>
+        <td class="act"><button class="b" onclick="cardAct(${c.id},'activate')">Activer</button><button class="b" onclick="blockCard(${c.id})">Bloquer</button><button class="b" onclick="cardAct(${c.id},'unblock')">Débloquer</button><button class="b" onclick="limits(${c.id})">Plafonds</button><button class="b" onclick="hist(${c.id})">Historique</button><button class="b" onclick="editCard(${c.id})">Modifier</button><button class="b d" onclick="delCard(${c.id})">Supprimer</button></td></tr>`).join('')}</table>`
+        : '<div class="empty">Aucune carte. Crée-en une avec le formulaire.</div>';
+    }
+    $('cForm').onsubmit = async e => {
+      e.preventDefault();
+      const body = {accountId: +$('cAcc').value, clientId: +$('cCli').value, holderName: $('cHold').value, cardTypeId: +$('cType').value,
+        dailyLimit: num($('cDay').value), monthlyLimit: num($('cMon').value), onlinePaymentEnabled: $('cOnl').checked};
+      const id = $('cId').value;
+      const r = id ? await api('PUT', '/api/cards/' + id, body) : await api('POST', '/api/cards', body);
+      if (r) { resetCard(); loadCards(); }
+    };
+    function editCard(id) {
+      const c = cards.find(x => x.id === id);
+      $('cId').value = id; $('cAcc').value = c.accountId; $('cCli').value = c.clientId; $('cHold').value = c.holderName;
+      $('cType').value = c.cardType.id; $('cDay').value = c.dailyLimit ?? ''; $('cMon').value = c.monthlyLimit ?? ''; $('cOnl').checked = c.onlinePaymentEnabled;
+      $('cTitle').textContent = 'Modifier la carte #' + id; $('cSave').textContent = 'Enregistrer'; $('cCancel').hidden = false;
+      window.scrollTo({top: 0, behavior: 'smooth'});
+    }
+    function resetCard() { $('cForm').reset(); $('cId').value = ''; $('cTitle').textContent = 'Créer une carte'; $('cSave').textContent = 'Créer'; $('cCancel').hidden = true; }
+    $('cCancel').onclick = resetCard;
+    async function cardAct(id, act) { if (await api('PATCH', `/api/cards/${id}/${act}`, act === 'unblock' ? {} : undefined)) loadCards(); }
+    async function blockCard(id) {
+      const reason = prompt('Motif du blocage', 'Carte perdue'); if (reason === null) return;
+      if (await api('PATCH', `/api/cards/${id}/block`, {reason, changedBy: 1})) loadCards();
+    }
+    async function limits(id) {
+      const c = cards.find(x => x.id === id);
+      const d = prompt('Nouveau plafond journalier', c.dailyLimit ?? 500); if (d === null) return;
+      const m = prompt('Nouveau plafond mensuel', c.monthlyLimit ?? 2000); if (m === null) return;
+      if (await api('PATCH', `/api/cards/${id}/limits`, {dailyLimit: +d, monthlyLimit: +m})) loadCards();
+    }
+    async function hist(id) {
+      const d = await api('GET', `/api/cards/${id}/history`); if (!d) return;
+      $('hCard').hidden = false; $('hTitle').textContent = 'Historique de la carte #' + id;
+      $('hList').innerHTML = d.length ? `<table><tr><th>Date</th><th>Ancien</th><th>Nouveau</th><th>Motif</th><th>Par</th></tr>${d.map(h =>
+        `<tr><td>${esc(h.changeDate)}</td><td>${tag(h.oldStatus)}</td><td>${tag(h.newStatus)}</td><td>${esc(h.reason)}</td><td>${h.changedBy ?? ''}</td></tr>`).join('')}</table>`
+        : '<div class="empty">Aucun changement de statut pour cette carte.</div>';
+    }
+    async function delCard(id) { if (confirm('Supprimer la carte #' + id + ' ?') && await api('DELETE', '/api/cards/' + id)) loadCards(); }
+
+    /* ---------- Paiements ---------- */
+    async function fillCards() {
+      const d = await api('GET', '/api/cards'); if (!d) return;
+      $('pCard').innerHTML = d.map(c => `<option value="${c.id}">#${c.id} ${esc(c.holderName)} (${c.status})</option>`).join('');
+    }
+    async function loadPays(filter) {
+      const cid = $('pFilter').value;
+      const d = await api('GET', filter && cid ? '/api/payments/card/' + cid : '/api/payments'); if (!d) return;
+      $('pList').innerHTML = d.length ? `<table><tr><th>ID</th><th>Référence</th><th>Carte</th><th>Montant</th><th>Commerçant</th><th>Statut</th><th>Raison d’échec</th><th>Date</th><th></th></tr>${d.map(p =>
+        `<tr><td>${p.id}</td><td>${esc(p.reference)}</td><td>#${p.card?.id}</td><td>${p.amount} ${esc(p.currency)}</td><td>${esc(p.merchantName)}</td><td>${tag(p.status)}</td><td>${esc(p.failureReason)}</td><td>${esc(p.paymentDate)}</td>
+        <td class="act"><button class="b" onclick="payAct(${p.id},'confirm')">Confirmer</button><button class="b" onclick="payAct(${p.id},'cancel')">Annuler</button><button class="b d" onclick="delPay(${p.id})">Supprimer</button></td></tr>`).join('')}</table>`
+        : '<div class="empty">Aucun paiement. Active une carte puis crée un paiement.</div>';
+    }
+    $('pForm').onsubmit = async e => {
+      e.preventDefault();
+      const r = await api('POST', '/api/payments', {cardId: +$('pCard').value, amount: num($('pAmt').value), currency: $('pCur').value, merchantName: $('pMer').value});
+      if (r) loadPays();
+    };
+    async function payAct(id, act) { if (await api('PATCH', `/api/payments/${id}/${act}`)) loadPays(); }
+    async function delPay(id) { if (confirm('Supprimer le paiement #' + id + ' ?') && await api('DELETE', '/api/payments/' + id)) loadPays(); }
+
+    loadTypes();
+</script>
+</body>
+</html>
