@@ -1,5 +1,7 @@
 package com.digibank.loancredit.service;
 
+import com.digibank.loancredit.client.AccountValidationResponse;
+import com.digibank.loancredit.client.BankAccountClient;
 import com.digibank.loancredit.client.KycClient;
 import com.digibank.loancredit.client.KycStatusResponse;
 import com.digibank.loancredit.domain.enums.InstallmentStatus;
@@ -9,8 +11,10 @@ import com.digibank.loancredit.domain.model.LoanProduct;
 import com.digibank.loancredit.dto.EligibilityResult;
 import com.digibank.loancredit.repository.InstallmentRepository;
 import com.digibank.loancredit.repository.LoanItemRepository;
+import feign.FeignException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -32,6 +36,12 @@ public class EligibilityService {
 
     @Value("${loan.eligibility.kyc-check-enabled:true}")
     private boolean kycCheckEnabled = true;
+
+    @Value("${loan.eligibility.account-check-enabled:true}")
+    private boolean accountCheckEnabled = true;
+
+    @Autowired(required = false)
+    private BankAccountClient bankAccountClient;
 
     public EligibilityService(KycClient kycClient,
                               LoanItemRepository loanItemRepository,
@@ -100,6 +110,28 @@ public class EligibilityService {
             } catch (Exception e) {
                 log.warn("Error contacting KYC service for applicant {}: {}", applicantId, e.getMessage());
                 // Fallback can either allow or reject depending on strictness
+            }
+        }
+
+        // 4b. Bank Account Status Check via OpenFeign
+        if (bankAccountClient != null && accountCheckEnabled && accountId != null) {
+            try {
+                AccountValidationResponse account = bankAccountClient.validateAccount(accountId);
+                if (account == null || !account.valid()) {
+                    return EligibilityResult.ineligible(
+                            "ACCOUNT_INVALID",
+                            "Target disbursement bank account " + accountId + " is not active.",
+                            true
+                    );
+                }
+            } catch (FeignException.NotFound e) {
+                return EligibilityResult.ineligible(
+                        "ACCOUNT_NOT_FOUND",
+                        "Target disbursement bank account " + accountId + " does not exist.",
+                        true
+                );
+            } catch (Exception e) {
+                log.warn("Error contacting Bank Account service for account {}: {}", accountId, e.getMessage());
             }
         }
 

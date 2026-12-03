@@ -10,7 +10,7 @@ spring:
       server:
         native:
           # Run the server from the config-server folder (IDE or mvn spring-boot:run)
-          search-locations: file:../config-repo
+          search-locations: file:../config-repo,file:./config-repo,file:./digibank/config-repo
 eureka:
   client:
     service-url:

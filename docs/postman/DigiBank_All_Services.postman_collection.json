@@ -1,0 +1,1768 @@
+{
+  "info": {
+    "name": "DigiBank - All Microservices (Gateway + Keycloak)",
+    "_postman_id": "digibank-all-services-master-collection",
+    "description": "Unified Postman Collection for all DigiBank Microservices routed through API Gateway (http://localhost:8080) and secured with Keycloak JWT.\n\n1. Run '0. Authentication (Keycloak)' first to populate {{clientToken}}, {{agentToken}}, {{adminToken}}, and {{clientUserId}}.\n2. Services included:\n   - 1. KYC & Verification (/api/kyc)\n   - 2. Transactions & Virements (/api/transactions)\n   - 3. Cards & Payments (/api/card-types, /api/cards, /api/payments)\n   - 4. Loan & Credit (/api/loans)\n   - 5. Notifications & Alerts (/api/notifications)\n   - 6. Bank Account Service (/api/accounts, /api/reservations)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080", "type": "string" },
+    { "key": "keycloakUrl", "value": "http://localhost:8180", "type": "string" },
+    { "key": "clientToken", "value": "", "type": "string" },
+    { "key": "agentToken", "value": "", "type": "string" },
+    { "key": "adminToken", "value": "", "type": "string" },
+    { "key": "clientUserId", "value": "", "type": "string" },
+    { "key": "kycRequestId", "value": "", "type": "string" },
+    { "key": "kycUserId", "value": "user-1", "type": "string" },
+    { "key": "accountId", "value": "1", "type": "string" },
+    { "key": "targetAccountId", "value": "2", "type": "string" },
+    { "key": "accountNumber", "value": "", "type": "string" },
+    { "key": "reservationReference", "value": "RES-DEMO-001", "type": "string" },
+    { "key": "transferId", "value": "1", "type": "string" },
+    { "key": "transferReference", "value": "", "type": "string" },
+    { "key": "cardTypeId", "value": "1", "type": "string" },
+    { "key": "cardId", "value": "1", "type": "string" },
+    { "key": "paymentId", "value": "1", "type": "string" },
+    { "key": "productId", "value": "1", "type": "string" },
+    { "key": "applicationId", "value": "1", "type": "string" },
+    { "key": "loanItemId", "value": "1", "type": "string" },
+    { "key": "notificationId", "value": "", "type": "string" },
+    { "key": "deliveryId", "value": "", "type": "string" },
+    { "key": "preferenceId", "value": "", "type": "string" },
+    { "key": "templateId", "value": "", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "0. Authentication (Keycloak Direct Grants)",
+      "item": [
+        {
+          "name": "Login as Client (client1)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "if (jsonData.access_token) {",
+                  "    pm.collectionVariables.set('clientToken', jsonData.access_token);",
+                  "    var claims = JSON.parse(atob(jsonData.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));",
+                  "    pm.collectionVariables.set('clientUserId', claims.sub);",
+                  "    console.log('clientToken and clientUserId saved: ' + claims.sub);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/x-www-form-urlencoded" }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "client_id", "value": "digibank-frontend", "type": "text" },
+                { "key": "grant_type", "value": "password", "type": "text" },
+                { "key": "username", "value": "client1", "type": "text" },
+                { "key": "password", "value": "client1", "type": "text" }
+              ]
+            },
+            "url": "{{keycloakUrl}}/realms/digibank/protocol/openid-connect/token"
+          }
+        },
+        {
+          "name": "Login as Bank Agent (agent1)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "if (jsonData.access_token) {",
+                  "    pm.collectionVariables.set('agentToken', jsonData.access_token);",
+                  "    console.log('agentToken saved');",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/x-www-form-urlencoded" }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "client_id", "value": "digibank-frontend", "type": "text" },
+                { "key": "grant_type", "value": "password", "type": "text" },
+                { "key": "username", "value": "agent1", "type": "text" },
+                { "key": "password", "value": "agent1", "type": "text" }
+              ]
+            },
+            "url": "{{keycloakUrl}}/realms/digibank/protocol/openid-connect/token"
+          }
+        },
+        {
+          "name": "Login as Administrator (admin1)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "if (jsonData.access_token) {",
+                  "    pm.collectionVariables.set('adminToken', jsonData.access_token);",
+                  "    console.log('adminToken saved');",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/x-www-form-urlencoded" }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "client_id", "value": "digibank-frontend", "type": "text" },
+                { "key": "grant_type", "value": "password", "type": "text" },
+                { "key": "username", "value": "admin1", "type": "text" },
+                { "key": "password", "value": "admin1", "type": "text" }
+              ]
+            },
+            "url": "{{keycloakUrl}}/realms/digibank/protocol/openid-connect/token"
+          }
+        },
+        {
+          "name": "Gateway Actuator Health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/actuator/health"
+          }
+        }
+      ]
+    },
+    {
+      "name": "1. KYC & Verification Service (/api/kyc)",
+      "item": [
+        {
+          "name": "List All KYC Requests (auto-saves kycRequestId)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var list = pm.response.json();",
+                  "if (Array.isArray(list) && list.length > 0) {",
+                  "    var pending = list.find(r => r.status === 'PENDING') || list[0];",
+                  "    pm.collectionVariables.set('kycRequestId', pending.id);",
+                  "    pm.collectionVariables.set('kycUserId', pending.userId);",
+                  "    console.log('Saved kycRequestId=' + pending.id + ', kycUserId=' + pending.userId);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{agentToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/kyc/requests"
+          }
+        },
+        {
+          "name": "Filter KYC Requests by Status (VERIFIED)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{agentToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/kyc/requests?status=VERIFIED"
+          }
+        },
+        {
+          "name": "Get KYC Request by ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{agentToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/kyc/requests/{{kycRequestId}}"
+          }
+        },
+        {
+          "name": "Get KYC Status by User ID (user-4 VERIFIED)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{clientToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/kyc/users/user-4/status"
+          }
+        },
+        {
+          "name": "Add Document to PENDING KYC Request",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{clientToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"CIN\",\n  \"fileName\": \"cin_recto_verso.pdf\",\n  \"storagePath\": \"/uploads/kyc/{{kycUserId}}/cin_recto_verso.pdf\"\n}"
+            },
+            "url": "{{baseUrl}}/api/kyc/requests/{{kycRequestId}}/documents"
+          }
+        },
+        {
+          "name": "Submit KYC for Review (PENDING -> UNDER_REVIEW)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{clientToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/kyc/requests/{{kycRequestId}}/submit"
+          }
+        },
+        {
+          "name": "Approve KYC (UNDER_REVIEW -> VERIFIED + Kafka Event)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{agentToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/kyc/requests/{{kycRequestId}}/approve?reviewerId=agent1"
+          }
+        },
+        {
+          "name": "Reject KYC (UNDER_REVIEW -> REJECTED + Kafka Event)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{agentToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Photo du document floue et date de validité expirée\"\n}"
+            },
+            "url": "{{baseUrl}}/api/kyc/requests/{{kycRequestId}}/reject?reviewerId=agent1"
+          }
+        },
+        {
+          "name": "Create KYC Request (Feign -> USER-SERVICE)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) { pm.collectionVariables.set('kycRequestId', pm.response.json().id); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{clientToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"user-10\"\n}"
+            },
+            "url": "{{baseUrl}}/api/kyc/requests"
+          }
+        },
+        {
+          "name": "Delete KYC Request",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/kyc/requests/{{kycRequestId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Transaction & Virement Service (/api/transactions)",
+      "item": [
+        {
+          "name": "List All Transfers",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var list = pm.response.json();",
+                  "if (Array.isArray(list) && list.length > 0) {",
+                  "    var pending = list.find(t => t.status === 'PENDING') || list[0];",
+                  "    pm.collectionVariables.set('transferId', pending.id);",
+                  "    pm.collectionVariables.set('transferReference', pending.reference);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{agentToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/transactions"
+          }
+        },
+        {
+          "name": "Filter Transfers by Status (PENDING)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{agentToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/transactions?status=PENDING"
+          }
+        },
+        {
+          "name": "Create Transfer (PENDING)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    var data = pm.response.json();",
+                  "    pm.collectionVariables.set('transferId', data.id);",
+                  "    pm.collectionVariables.set('transferReference', data.reference);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{clientToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sourceAccountId\": 1,\n  \"targetAccountId\": 2,\n  \"clientId\": \"client1\",\n  \"amount\": 350.00,\n  \"currency\": \"TND\",\n  \"description\": \"Virement loyer mensuel\",\n  \"type\": \"EXTERNAL_TRANSFER\"\n}"
+            },
+            "url": "{{baseUrl}}/api/transactions"
+          }
+        },
+        {
+          "name": "Get Transfer by ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{clientToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/transactions/{{transferId}}"
+          }
+        },
+        {
+          "name": "Get Transfer by Reference",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{clientToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/transactions/reference/{{transferReference}}"
+          }
+        },
+        {
+          "name": "Update PENDING Transfer",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{clientToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sourceAccountId\": 1,\n  \"targetAccountId\": 2,\n  \"clientId\": \"client1\",\n  \"amount\": 400.00,\n  \"currency\": \"TND\",\n  \"description\": \"Virement mis à jour\",\n  \"type\": \"EXTERNAL_TRANSFER\"\n}"
+            },
+            "url": "{{baseUrl}}/api/transactions/{{transferId}}"
+          }
+        },
+        {
+          "name": "Validate Transfer (PENDING -> VALIDATED / REJECTED)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{clientToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/transactions/{{transferId}}/validate"
+          }
+        },
+        {
+          "name": "Execute Transfer Saga (VALIDATED -> COMPLETED / FAILED)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{clientToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/transactions/{{transferId}}/execute"
+          }
+        },
+        {
+          "name": "Cancel Transfer",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{clientToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Annulé par le client\"\n}"
+            },
+            "url": "{{baseUrl}}/api/transactions/{{transferId}}/cancel"
+          }
+        },
+        {
+          "name": "Get Transfer Validations",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{clientToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/transactions/{{transferId}}/validations"
+          }
+        },
+        {
+          "name": "Get Transfer Status History",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{clientToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/transactions/{{transferId}}/history"
+          }
+        },
+        {
+          "name": "Delete Transfer (Non-COMPLETED)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/transactions/{{transferId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Card & Payment Service (/api/card-types, /api/cards, /api/payments)",
+      "item": [
+        {
+          "name": "3.1 Card Types (CRUD)",
+          "item": [
+            {
+              "name": "Create Card Type (Gold Visa)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code === 201) { pm.collectionVariables.set('cardTypeId', pm.response.json().id); }"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"VISA_GOLD\",\n  \"annualFee\": 120.00,\n  \"defaultDailyLimit\": 2000.00,\n  \"defaultMonthlyLimit\": 15000.00\n}"
+                },
+                "url": "{{baseUrl}}/api/card-types"
+              }
+            },
+            {
+              "name": "List Card Types",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "var list = pm.response.json();",
+                      "if (Array.isArray(list) && list.length > 0) { pm.collectionVariables.set('cardTypeId', list[0].id); }"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{clientToken}}" }
+                ],
+                "url": "{{baseUrl}}/api/card-types"
+              }
+            },
+            {
+              "name": "Get Card Type by ID",
+              "request": {
+                "method": "GET",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{clientToken}}" }
+                ],
+                "url": "{{baseUrl}}/api/card-types/{{cardTypeId}}"
+              }
+            },
+            {
+              "name": "Update Card Type",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"VISA_GOLD_PLUS\",\n  \"annualFee\": 150.00,\n  \"defaultDailyLimit\": 3000.00,\n  \"defaultMonthlyLimit\": 20000.00\n}"
+                },
+                "url": "{{baseUrl}}/api/card-types/{{cardTypeId}}"
+              }
+            },
+            {
+              "name": "Delete Card Type",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+                ],
+                "url": "{{baseUrl}}/api/card-types/{{cardTypeId}}"
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.2 Cards (CRUD & Lifecycle)",
+          "item": [
+            {
+              "name": "Create Card",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code === 201) { pm.collectionVariables.set('cardId', pm.response.json().id); }"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{clientToken}}" },
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"accountId\": 1001,\n  \"clientId\": 101,\n  \"holderName\": \"HOUSSEM LEM\",\n  \"cardTypeId\": {{cardTypeId}},\n  \"dailyLimit\": 1500.00,\n  \"monthlyLimit\": 10000.00,\n  \"onlinePaymentEnabled\": true\n}"
+                },
+                "url": "{{baseUrl}}/api/cards"
+              }
+            },
+            {
+              "name": "List All Cards",
+              "request": {
+                "method": "GET",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{agentToken}}" }
+                ],
+                "url": "{{baseUrl}}/api/cards"
+              }
+            },
+            {
+              "name": "Get Card by ID",
+              "request": {
+                "method": "GET",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{clientToken}}" }
+                ],
+                "url": "{{baseUrl}}/api/cards/{{cardId}}"
+              }
+            },
+            {
+              "name": "Get Cards by Client ID",
+              "request": {
+                "method": "GET",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{clientToken}}" }
+                ],
+                "url": "{{baseUrl}}/api/cards/client/101"
+              }
+            },
+            {
+              "name": "Activate Card",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{clientToken}}" }
+                ],
+                "url": "{{baseUrl}}/api/cards/{{cardId}}/activate"
+              }
+            },
+            {
+              "name": "Update Card Limits",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{clientToken}}" },
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"dailyLimit\": 2500.00,\n  \"monthlyLimit\": 12000.00\n}"
+                },
+                "url": "{{baseUrl}}/api/cards/{{cardId}}/limits"
+              }
+            },
+            {
+              "name": "Block Card",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{clientToken}}" },
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reason\": \"Carte perdue temporairement\",\n  \"changedBy\": 101\n}"
+                },
+                "url": "{{baseUrl}}/api/cards/{{cardId}}/block"
+              }
+            },
+            {
+              "name": "Unblock Card",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{agentToken}}" },
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reason\": \"Client identifié, déblocage confirmé\",\n  \"changedBy\": 201\n}"
+                },
+                "url": "{{baseUrl}}/api/cards/{{cardId}}/unblock"
+              }
+            },
+            {
+              "name": "Get Card Status History",
+              "request": {
+                "method": "GET",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{clientToken}}" }
+                ],
+                "url": "{{baseUrl}}/api/cards/{{cardId}}/history"
+              }
+            },
+            {
+              "name": "Delete Card",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+                ],
+                "url": "{{baseUrl}}/api/cards/{{cardId}}"
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.3 Payments (CRUD & Lifecycle)",
+          "item": [
+            {
+              "name": "Create Payment (PENDING)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code === 201) { pm.collectionVariables.set('paymentId', pm.response.json().id); }"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{clientToken}}" },
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"cardId\": {{cardId}},\n  \"amount\": 149.90,\n  \"currency\": \"TND\",\n  \"merchantName\": \"Carrefour Market\"\n}"
+                },
+                "url": "{{baseUrl}}/api/payments"
+              }
+            },
+            {
+              "name": "List All Payments",
+              "request": {
+                "method": "GET",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{agentToken}}" }
+                ],
+                "url": "{{baseUrl}}/api/payments"
+              }
+            },
+            {
+              "name": "Get Payment by ID",
+              "request": {
+                "method": "GET",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{clientToken}}" }
+                ],
+                "url": "{{baseUrl}}/api/payments/{{paymentId}}"
+              }
+            },
+            {
+              "name": "Get Payments by Card ID",
+              "request": {
+                "method": "GET",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{clientToken}}" }
+                ],
+                "url": "{{baseUrl}}/api/payments/card/{{cardId}}"
+              }
+            },
+            {
+              "name": "Confirm Payment (PENDING -> COMPLETED)",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{clientToken}}" }
+                ],
+                "url": "{{baseUrl}}/api/payments/{{paymentId}}/confirm"
+              }
+            },
+            {
+              "name": "Cancel Payment",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{clientToken}}" }
+                ],
+                "url": "{{baseUrl}}/api/payments/{{paymentId}}/cancel"
+              }
+            },
+            {
+              "name": "Delete Payment",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+                ],
+                "url": "{{baseUrl}}/api/payments/{{paymentId}}"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. Loan & Credit Service (/api/loans)",
+      "item": [
+        {
+          "name": "4.1 Loan Products (CRUD)",
+          "item": [
+            {
+              "name": "Create Loan Product (Admin)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "var jsonData = pm.response.json();",
+                      "if (jsonData.id) { pm.collectionVariables.set('productId', jsonData.id); }"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"code\": \"PERSO_DEMO\",\n  \"name\": \"Prêt Personnel Demo\",\n  \"interestRate\": 5.50,\n  \"minAmount\": 1000.00,\n  \"maxAmount\": 25000.00,\n  \"minDurationMonths\": 6,\n  \"maxDurationMonths\": 48,\n  \"active\": true\n}"
+                },
+                "url": "{{baseUrl}}/api/loans/products"
+              }
+            },
+            {
+              "name": "List Active Products",
+              "request": {
+                "method": "GET",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{clientToken}}" }
+                ],
+                "url": "{{baseUrl}}/api/loans/products/active"
+              }
+            },
+            {
+              "name": "Get Product by ID",
+              "request": {
+                "method": "GET",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{clientToken}}" }
+                ],
+                "url": "{{baseUrl}}/api/loans/products/{{productId}}"
+              }
+            },
+            {
+              "name": "Get Product by Code",
+              "request": {
+                "method": "GET",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{clientToken}}" }
+                ],
+                "url": "{{baseUrl}}/api/loans/products/code/PERSO_01"
+              }
+            },
+            {
+              "name": "Update Product (Admin)",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Prêt Personnel Rénové & Express\",\n  \"interestRate\": 5.25,\n  \"minAmount\": 1000.00,\n  \"maxAmount\": 30000.00,\n  \"minDurationMonths\": 6,\n  \"maxDurationMonths\": 48,\n  \"active\": true\n}"
+                },
+                "url": "{{baseUrl}}/api/loans/products/{{productId}}"
+              }
+            },
+            {
+              "name": "Deactivate Product (Admin)",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+                ],
+                "url": "{{baseUrl}}/api/loans/products/{{productId}}/deactivate"
+              }
+            },
+            {
+              "name": "Activate Product (Admin)",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+                ],
+                "url": "{{baseUrl}}/api/loans/products/{{productId}}/activate"
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.2 Loan Simulation",
+          "item": [
+            {
+              "name": "Simulate Loan (Amortization Schedule)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{clientToken}}" },
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"productId\": {{productId}},\n  \"amount\": 10000.00,\n  \"durationMonths\": 12\n}"
+                },
+                "url": "{{baseUrl}}/api/loans/simulation"
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.3 Loan Applications & Eligibility (Client)",
+          "item": [
+            {
+              "name": "Submit Eligible Application (Client)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "var jsonData = pm.response.json();",
+                      "if (jsonData.id) { pm.collectionVariables.set('applicationId', jsonData.id); }"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{clientToken}}" },
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"productId\": {{productId}},\n  \"accountId\": 101,\n  \"requestedAmount\": 12000.00,\n  \"durationMonths\": 24,\n  \"purpose\": \"Achat mobilier et aménagement\"\n}"
+                },
+                "url": "{{baseUrl}}/api/loans/applications"
+              }
+            },
+            {
+              "name": "Submit Ineligible Application (Amount Exceeds Max)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{clientToken}}" },
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"productId\": {{productId}},\n  \"accountId\": 101,\n  \"requestedAmount\": 95000.00,\n  \"durationMonths\": 24,\n  \"purpose\": \"Projet hors limite\"\n}"
+                },
+                "url": "{{baseUrl}}/api/loans/applications"
+              }
+            },
+            {
+              "name": "Get My Applications",
+              "request": {
+                "method": "GET",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{clientToken}}" }
+                ],
+                "url": "{{baseUrl}}/api/loans/applications/my"
+              }
+            },
+            {
+              "name": "Get Application by ID",
+              "request": {
+                "method": "GET",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{clientToken}}" }
+                ],
+                "url": "{{baseUrl}}/api/loans/applications/{{applicationId}}"
+              }
+            },
+            {
+              "name": "Get Application Status History",
+              "request": {
+                "method": "GET",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{clientToken}}" }
+                ],
+                "url": "{{baseUrl}}/api/loans/applications/{{applicationId}}/history"
+              }
+            },
+            {
+              "name": "Reapply for Loan",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{clientToken}}" },
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"previousApplicationId\": {{applicationId}},\n  \"requestedAmount\": 8000.00,\n  \"durationMonths\": 18,\n  \"purpose\": \"Demande réajustée avec montant réduit\"\n}"
+                },
+                "url": "{{baseUrl}}/api/loans/applications/reapply"
+              }
+            },
+            {
+              "name": "Withdraw Application",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{clientToken}}" }
+                ],
+                "url": "{{baseUrl}}/api/loans/applications/{{applicationId}}/withdraw"
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.4 Approval Workflow & Decisions (Agent)",
+          "item": [
+            {
+              "name": "List Submitted Applications",
+              "request": {
+                "method": "GET",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{agentToken}}" }
+                ],
+                "url": "{{baseUrl}}/api/loans/applications?status=SUBMITTED"
+              }
+            },
+            {
+              "name": "Start Review (Agent)",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{agentToken}}" }
+                ],
+                "url": "{{baseUrl}}/api/loans/applications/{{applicationId}}/review"
+              }
+            },
+            {
+              "name": "Approve Application (Creates Loan + Outbox -> Notification)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{agentToken}}" },
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"approved\": true,\n  \"comment\": \"Profil financier et KYC validés. Prêt accordé avec succès.\"\n}"
+                },
+                "url": "{{baseUrl}}/api/loans/applications/{{applicationId}}/decision"
+              }
+            },
+            {
+              "name": "Reject Application (Agent)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{agentToken}}" },
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"approved\": false,\n  \"comment\": \"Capacité de remboursement insuffisante.\"\n}"
+                },
+                "url": "{{baseUrl}}/api/loans/applications/{{applicationId}}/decision"
+              }
+            },
+            {
+              "name": "Get Application Decision",
+              "request": {
+                "method": "GET",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{agentToken}}" }
+                ],
+                "url": "{{baseUrl}}/api/loans/applications/{{applicationId}}/decision"
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.5 Loan Items & Repayments",
+          "item": [
+            {
+              "name": "List All Loan Items",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "var jsonData = pm.response.json();",
+                      "if (jsonData.content && jsonData.content.length > 0) { pm.collectionVariables.set('loanItemId', jsonData.content[0].id); }"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{agentToken}}" }
+                ],
+                "url": "{{baseUrl}}/api/loans/items"
+              }
+            },
+            {
+              "name": "Get Loan Item Details",
+              "request": {
+                "method": "GET",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{agentToken}}" }
+                ],
+                "url": "{{baseUrl}}/api/loans/items/{{loanItemId}}"
+              }
+            },
+            {
+              "name": "Get Installments Schedule",
+              "request": {
+                "method": "GET",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{clientToken}}" }
+                ],
+                "url": "{{baseUrl}}/api/loans/items/{{loanItemId}}/installments"
+              }
+            },
+            {
+              "name": "Disburse Loan (Saga Activate)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{agentToken}}" }
+                ],
+                "url": "{{baseUrl}}/api/loans/items/{{loanItemId}}/disburse"
+              }
+            },
+            {
+              "name": "Cancel Disbursement (Saga Compensation)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{agentToken}}" },
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reason\": \"Bank account credit transaction failed\"\n}"
+                },
+                "url": "{{baseUrl}}/api/loans/items/{{loanItemId}}/cancel-disbursement"
+              }
+            },
+            {
+              "name": "Register Monthly Payment",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{clientToken}}" },
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"amount\": 529.28\n}"
+                },
+                "url": "{{baseUrl}}/api/loans/items/{{loanItemId}}/payments"
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.6 Loan Admin",
+          "item": [
+            {
+              "name": "Detect Late Installments",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+                ],
+                "url": "{{baseUrl}}/api/loans/admin/detect-late-installments"
+              }
+            },
+            {
+              "name": "Retry Failed Outbox Events",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+                ],
+                "url": "{{baseUrl}}/api/loans/admin/retry-outbox"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "5. Notification & Alert Service (/api/notifications)",
+      "item": [
+        {
+          "name": "5.1 Templates (Admin)",
+          "item": [
+            {
+              "name": "Create Template PAYMENT_SUCCESS / EMAIL",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code === 201) { pm.collectionVariables.set('templateId', pm.response.json().id); }"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"code\": \"PAYMENT_SUCCESS\",\n  \"notificationType\": \"PAYMENT\",\n  \"channel\": \"EMAIL\",\n  \"subject\": \"DigiBank - Paiement de {{amount}}\",\n  \"body\": \"Votre paiement de {{amount}} chez {{merchant}} a bien été effectué.\",\n  \"language\": \"fr\",\n  \"active\": true\n}"
+                },
+                "url": "{{baseUrl}}/api/notifications/templates"
+              }
+            },
+            {
+              "name": "List Templates",
+              "request": {
+                "method": "GET",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{agentToken}}" }
+                ],
+                "url": "{{baseUrl}}/api/notifications/templates?size=50"
+              }
+            },
+            {
+              "name": "Get Templates by Code",
+              "request": {
+                "method": "GET",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{agentToken}}" }
+                ],
+                "url": "{{baseUrl}}/api/notifications/templates/code/LOAN_APPROVED"
+              }
+            },
+            {
+              "name": "Update Template",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"subject\": \"DigiBank - Paiement confirmé ({{amount}})\",\n  \"body\": \"Bonjour, votre paiement de {{amount}} chez {{merchant}} est confirmé.\"\n}"
+                },
+                "url": "{{baseUrl}}/api/notifications/templates/{{templateId}}"
+              }
+            },
+            {
+              "name": "Preview Template",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{agentToken}}" },
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"amount\": \"89.90 TND\",\n  \"merchant\": \"Monoprix\"\n}"
+                },
+                "url": "{{baseUrl}}/api/notifications/templates/{{templateId}}/preview"
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.2 Preferences (Client)",
+          "item": [
+            {
+              "name": "Effective Preferences (type x channel matrix)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{clientToken}}" }
+                ],
+                "url": "{{baseUrl}}/api/notifications/preferences/effective"
+              }
+            },
+            {
+              "name": "Enable SMS for LOAN",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code < 300) { pm.collectionVariables.set('preferenceId', pm.response.json().id); }"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{clientToken}}" },
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"notificationType\": \"LOAN\",\n  \"channel\": \"SMS\",\n  \"enabled\": true\n}"
+                },
+                "url": "{{baseUrl}}/api/notifications/preferences"
+              }
+            },
+            {
+              "name": "My Saved Preferences",
+              "request": {
+                "method": "GET",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{clientToken}}" }
+                ],
+                "url": "{{baseUrl}}/api/notifications/preferences"
+              }
+            },
+            {
+              "name": "Disable Preference",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{clientToken}}" }
+                ],
+                "url": "{{baseUrl}}/api/notifications/preferences/{{preferenceId}}/disable"
+              }
+            },
+            {
+              "name": "Delete Preference",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{clientToken}}" }
+                ],
+                "url": "{{baseUrl}}/api/notifications/preferences/{{preferenceId}}"
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.3 Notifications",
+          "item": [
+            {
+              "name": "Agent: Send LOAN_APPROVED to client1",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code === 201) { pm.collectionVariables.set('notificationId', pm.response.json().id); }"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{agentToken}}" },
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"userId\": \"{{clientUserId}}\",\n  \"type\": \"LOAN\",\n  \"priority\": \"HIGH\",\n  \"templateCode\": \"LOAN_APPROVED\",\n  \"language\": \"fr\",\n  \"variables\": { \"contractNumber\": \"CTR-2026-0001\", \"amount\": \"15000.00 TND\", \"reference\": \"LOAN-2026-0001\" },\n  \"sourceService\": \"postman\",\n  \"sourceEventId\": \"demo-loan-1\",\n  \"email\": \"client1@digibank.com\",\n  \"phoneNumber\": \"+21620123456\"\n}"
+                },
+                "url": "{{baseUrl}}/api/notifications"
+              }
+            },
+            {
+              "name": "Agent: Send CRITICAL Fraud Alert",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{agentToken}}" },
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"userId\": \"{{clientUserId}}\",\n  \"type\": \"FRAUD\",\n  \"priority\": \"CRITICAL\",\n  \"templateCode\": \"FRAUD_SUSPECTED\",\n  \"variables\": { \"amount\": \"2400.00 TND\" },\n  \"email\": \"client1@digibank.com\",\n  \"phoneNumber\": \"+21620123456\",\n  \"deviceToken\": \"demo-device-token-0001\"\n}"
+                },
+                "url": "{{baseUrl}}/api/notifications"
+              }
+            },
+            {
+              "name": "Client: My Notifications",
+              "request": {
+                "method": "GET",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{clientToken}}" }
+                ],
+                "url": "{{baseUrl}}/api/notifications/my?page=0&size=20"
+              }
+            },
+            {
+              "name": "Client: Unread Count",
+              "request": {
+                "method": "GET",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{clientToken}}" }
+                ],
+                "url": "{{baseUrl}}/api/notifications/my/unread-count"
+              }
+            },
+            {
+              "name": "Client: Deliveries of Notification",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "var list = pm.response.json();",
+                      "if (Array.isArray(list) && list.length > 0) { pm.collectionVariables.set('deliveryId', list[list.length - 1].id); }"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{clientToken}}" }
+                ],
+                "url": "{{baseUrl}}/api/notifications/{{notificationId}}/deliveries"
+              }
+            },
+            {
+              "name": "Client: Mark Notification as Read",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{clientToken}}" }
+                ],
+                "url": "{{baseUrl}}/api/notifications/{{notificationId}}/read"
+              }
+            },
+            {
+              "name": "Client: Mark All as Read",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{clientToken}}" }
+                ],
+                "url": "{{baseUrl}}/api/notifications/my/read-all"
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.4 Notification Admin",
+          "item": [
+            {
+              "name": "Notification Statistics",
+              "request": {
+                "method": "GET",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+                ],
+                "url": "{{baseUrl}}/api/notifications/admin/stats"
+              }
+            },
+            {
+              "name": "Run Retry Scheduler Now",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+                ],
+                "url": "{{baseUrl}}/api/notifications/admin/retry-deliveries"
+              }
+            },
+            {
+              "name": "Service Status",
+              "request": {
+                "method": "GET",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+                ],
+                "url": "{{baseUrl}}/api/notifications/admin/status"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "6. Bank Account Service (/api/accounts, /api/reservations)",
+      "item": [
+        {
+          "name": "6.1 Accounts (CRUD & Queries)",
+          "item": [
+            {
+              "name": "Open Account (Client / Agent)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "var jsonData = pm.response.json();",
+                      "if (jsonData.id) { pm.collectionVariables.set('accountId', String(jsonData.id)); }",
+                      "if (jsonData.accountNumber) { pm.collectionVariables.set('accountNumber', jsonData.accountNumber); }"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{agentToken}}" },
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"ownerId\": 1,\n  \"type\": \"CURRENT\",\n  \"currency\": \"TND\",\n  \"initialDeposit\": 5000.00\n}"
+                },
+                "url": "{{baseUrl}}/api/accounts"
+              }
+            },
+            {
+              "name": "My Accounts (/me)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{clientToken}}" }
+                ],
+                "url": "{{baseUrl}}/api/accounts/me"
+              }
+            },
+            {
+              "name": "Search Accounts (Agent)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{agentToken}}" }
+                ],
+                "url": "{{baseUrl}}/api/accounts?page=0&size=20"
+              }
+            },
+            {
+              "name": "Get Account by ID",
+              "request": {
+                "method": "GET",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{clientToken}}" }
+                ],
+                "url": "{{baseUrl}}/api/accounts/{{accountId}}"
+              }
+            },
+            {
+              "name": "Get Account by Number",
+              "request": {
+                "method": "GET",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{agentToken}}" }
+                ],
+                "url": "{{baseUrl}}/api/accounts/number/{{accountNumber}}"
+              }
+            },
+            {
+              "name": "Get Account Balance",
+              "request": {
+                "method": "GET",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{clientToken}}" }
+                ],
+                "url": "{{baseUrl}}/api/accounts/{{accountId}}/balance"
+              }
+            },
+            {
+              "name": "Check Funds (Pre-check)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{clientToken}}" }
+                ],
+                "url": "{{baseUrl}}/api/accounts/{{accountId}}/check-funds?amount=250.00"
+              }
+            },
+            {
+              "name": "Validate Account (Active?)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{clientToken}}" }
+                ],
+                "url": "{{baseUrl}}/api/accounts/{{accountId}}/validate"
+              }
+            },
+            {
+              "name": "Update Account Type",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{agentToken}}" },
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"type\": \"SAVINGS\"\n}"
+                },
+                "url": "{{baseUrl}}/api/accounts/{{accountId}}"
+              }
+            },
+            {
+              "name": "Get Account Ledger",
+              "request": {
+                "method": "GET",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{clientToken}}" }
+                ],
+                "url": "{{baseUrl}}/api/accounts/{{accountId}}/ledger?page=0&size=20"
+              }
+            },
+            {
+              "name": "Get Account Reservations",
+              "request": {
+                "method": "GET",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{clientToken}}" }
+                ],
+                "url": "{{baseUrl}}/api/accounts/{{accountId}}/reservations?page=0&size=20"
+              }
+            },
+            {
+              "name": "Get Status History",
+              "request": {
+                "method": "GET",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{clientToken}}" }
+                ],
+                "url": "{{baseUrl}}/api/accounts/{{accountId}}/status-history"
+              }
+            },
+            {
+              "name": "Close Account (Zero Balance Required)",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{agentToken}}" }
+                ],
+                "url": "{{baseUrl}}/api/accounts/{{accountId}}?reason=Closed%20via%20Postman"
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.2 Operations (Debit, Credit, Reserve, Freeze)",
+          "item": [
+            {
+              "name": "Credit Account",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{agentToken}}" },
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"amount\": 1000.00,\n  \"reference\": \"CRED-DEMO-001\",\n  \"currency\": \"TND\"\n}"
+                },
+                "url": "{{baseUrl}}/api/accounts/{{accountId}}/credit"
+              }
+            },
+            {
+              "name": "Debit Account",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{agentToken}}" },
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"amount\": 150.00,\n  \"reference\": \"DEB-DEMO-001\",\n  \"currency\": \"TND\"\n}"
+                },
+                "url": "{{baseUrl}}/api/accounts/{{accountId}}/debit"
+              }
+            },
+            {
+              "name": "Reserve Funds",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "var jsonData = pm.response.json();",
+                      "if (jsonData.reference) { pm.collectionVariables.set('reservationReference', jsonData.reference); }"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{agentToken}}" },
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"amount\": 200.00,\n  \"reference\": \"RES-DEMO-001\",\n  \"currency\": \"TND\",\n  \"ttlMinutes\": 30\n}"
+                },
+                "url": "{{baseUrl}}/api/accounts/{{accountId}}/reserve"
+              }
+            },
+            {
+              "name": "Capture Reservation",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{agentToken}}" }
+                ],
+                "url": "{{baseUrl}}/api/reservations/{{reservationReference}}/capture"
+              }
+            },
+            {
+              "name": "Release Reservation",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{agentToken}}" }
+                ],
+                "url": "{{baseUrl}}/api/reservations/{{reservationReference}}/release"
+              }
+            },
+            {
+              "name": "Freeze Account (Agent)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{agentToken}}" },
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reason\": \"Suspicious activity check\"\n}"
+                },
+                "url": "{{baseUrl}}/api/accounts/{{accountId}}/freeze"
+              }
+            },
+            {
+              "name": "Unfreeze Account (Agent)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Authorization", "value": "Bearer {{agentToken}}" },
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reason\": \"Verification completed\"\n}"
+                },
+                "url": "{{baseUrl}}/api/accounts/{{accountId}}/unfreeze"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

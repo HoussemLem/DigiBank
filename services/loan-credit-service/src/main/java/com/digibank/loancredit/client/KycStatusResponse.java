@@ -1,8 +1,13 @@
 package com.digibank.loancredit.client;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonSetter;
+
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class KycStatusResponse {
 
     private Long userId;
+    private String rawUserId;
     private String status;
     private boolean verified;
     private String riskLevel;
@@ -12,6 +17,7 @@ public class KycStatusResponse {
 
     public KycStatusResponse(Long userId, String status, boolean verified, String riskLevel) {
         this.userId = userId;
+        this.rawUserId = userId != null ? userId.toString() : null;
         this.status = status;
         this.verified = verified;
         this.riskLevel = riskLevel;
@@ -23,6 +29,26 @@ public class KycStatusResponse {
 
     public void setUserId(Long userId) {
         this.userId = userId;
+        this.rawUserId = userId != null ? userId.toString() : null;
+    }
+
+    @JsonSetter("userId")
+    public void setUserIdFromJson(Object value) {
+        if (value == null) {
+            this.userId = null;
+            this.rawUserId = null;
+            return;
+        }
+        this.rawUserId = value.toString();
+        try {
+            this.userId = Long.parseLong(this.rawUserId);
+        } catch (NumberFormatException ignored) {
+            this.userId = null;
+        }
+    }
+
+    public String getRawUserId() {
+        return rawUserId;
     }
 
     public String getStatus() {
@@ -34,7 +60,7 @@ public class KycStatusResponse {
     }
 
     public boolean isVerified() {
-        return verified;
+        return verified || "VERIFIED".equalsIgnoreCase(status);
     }
 
     public void setVerified(boolean verified) {

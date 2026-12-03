@@ -4,3 +4,5 @@ target/
 .vscode/
 .DS_Store
 *.log
+docs/postman/.postman/
+docs/postman/postman/

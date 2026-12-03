@@ -45,9 +45,13 @@ loan:
   eligibility:
     max-active-loans: 2
     kyc-check-enabled: true
+    account-check-enabled: true
   kyc:
     fallback:
       verified: true
+  account:
+    fallback:
+      valid: true
   scheduler:
     late-check-cron: "0 0 1 * * ?"
   outbox:

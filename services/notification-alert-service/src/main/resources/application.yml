@@ -1,0 +1,74 @@
+server:
+  port: 8087
+
+spring:
+  application:
+    name: notification-alert-service
+  config:
+    import: "optional:configserver:http://localhost:8888"
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/notification_db}
+    username: ${SPRING_DATASOURCE_USERNAME:digibank}
+    password: ${SPRING_DATASOURCE_PASSWORD:digibank}
+  sql:
+    init:
+      mode: always
+      continue-on-error: true
+  jpa:
+    defer-datasource-initialization: true
+    hibernate:
+      ddl-auto: ${SPRING_JPA_HIBERNATE_DDL_AUTO:update}
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        format_sql: true
+    open-in-view: false
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/digibank}
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      group-id: notification-alert-service
+      auto-offset-reset: earliest
+      # Payloads are read as JSON text and parsed in KafkaConsumerService (producers' type headers are ignored).
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+
+notification:
+  kafka:
+    topic:
+      loan-approved: loan-approved
+      notification-requests: notification-requests
+  delivery:
+    max-attempts: 3
+    retry-base-delay-seconds: 30     # backoff: 30s, 60s, 120s...
+    retry-poll-delay-ms: 10000
+    retry-batch-size: 50
+  preferences:
+    default-channels: IN_APP,EMAIL   # used when the user saved no preference for a type + channel
+  template:
+    default-language: fr
+  sender:
+    failure-rate: 0.0                # 0.0 - 1.0, simulates provider outages to demo retries
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+eureka:
+  instance:
+    # Single-machine setup: register as localhost instead of the first network card's IP
+    # (on Windows that can be a VMware/WSL virtual adapter). Override with EUREKA_INSTANCE_HOSTNAME.
+    prefer-ip-address: false
+    hostname: ${EUREKA_INSTANCE_HOSTNAME:localhost}
+  client:
+    enabled: ${EUREKA_CLIENT_ENABLED:true}
+    register-with-eureka: ${EUREKA_CLIENT_REGISTER:true}
+    fetch-registry: ${EUREKA_CLIENT_FETCH:true}
+    service-url:
+      defaultZone: ${EUREKA_SERVER_URL:http://localhost:8761/eureka/}

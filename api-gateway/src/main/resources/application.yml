@@ -5,6 +5,11 @@ spring:
     name: api-gateway
   config:
     import: "optional:configserver:http://localhost:8888"
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/digibank}
   cloud:
     gateway:
       server:
@@ -27,7 +32,7 @@ spring:
             - id: bank-account-service
               uri: lb://bank-account-service
               predicates:
-                - Path=/api/accounts/**
+                - Path=/api/accounts/**,/api/reservations/**
             - id: transaction-service
               uri: lb://transaction-service
               predicates:
@@ -35,16 +40,24 @@ spring:
             - id: card-payment-service
               uri: lb://card-payment-service
               predicates:
-                - Path=/api/cards/**,/api/payments/**
+                - Path=/api/cards/**,/api/payments/**,/api/card-types/**
             - id: loan-credit-service
               uri: lb://loan-credit-service
               predicates:
                 - Path=/api/loans/**
-            - id: financial-management-service
-              uri: lb://financial-management-service
+            - id: notification-alert-service
+              uri: lb://notification-alert-service
               predicates:
-                - Path=/api/finance/**
+                - Path=/api/notifications/**
             - id: ai-assistant-service
               uri: lb://ai-assistant-service
               predicates:
                 - Path=/api/assistant/**
+
+eureka:
+  instance:
+    prefer-ip-address: true
+    hostname: ${EUREKA_INSTANCE_HOSTNAME:localhost}
+  client:
+    service-url:
+      defaultZone: ${EUREKA_SERVER_URL:http://localhost:8761/eureka/}

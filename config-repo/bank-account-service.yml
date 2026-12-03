@@ -6,3 +6,18 @@ spring:
   jpa:
     hibernate:
       ddl-auto: update
+
+app:
+  default-currency: TND
+  reservation:
+    default-ttl-minutes: 30
+    expiry-check-ms: 60000
+  kafka:
+    topics:
+      account-opened: account-opened
+      kyc-verified: kyc-verified
+      user-status-changed: user-status-changed
+      payment-completed: payment-completed
+      loan-approved: loan-approved
+      anomaly-detected: anomaly-detected
+      notification-requests: notification-requests
