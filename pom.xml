@@ -31,7 +31,7 @@
         <module>services/transaction-service</module>
         <module>services/card-payment-service</module>
         <module>services/loan-credit-service</module>
-        <module>services/financial-management-service</module>
+        <module>services/notification-alert-service</module>
         <module>services/ai-assistant-service</module>
     </modules>
 

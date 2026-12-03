@@ -1,0 +1,352 @@
+{
+  "info": {
+    "name": "DigiBank - Notification & Alert Microservice",
+    "_postman_id": "b3f6a0c2-7d41-4e7b-9a55-notification-alert",
+    "description": "CRUD and advanced business operations of the Notification & Alert service (port 8087).\n\nRun '0. Authentication' first: tokens and the client's Keycloak user id (sub) are stored in collection variables.\nThrough the gateway, set baseUrl to http://localhost:8080.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8087", "type": "string" },
+    { "key": "keycloakUrl", "value": "http://localhost:8180", "type": "string" },
+    { "key": "clientToken", "value": "", "type": "string" },
+    { "key": "agentToken", "value": "", "type": "string" },
+    { "key": "adminToken", "value": "", "type": "string" },
+    { "key": "clientUserId", "value": "", "type": "string" },
+    { "key": "notificationId", "value": "", "type": "string" },
+    { "key": "deliveryId", "value": "", "type": "string" },
+    { "key": "preferenceId", "value": "", "type": "string" },
+    { "key": "templateId", "value": "", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "0. Authentication (Keycloak Direct Grants)",
+      "item": [
+        {
+          "name": "Login as Client (client1)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "var token = pm.response.json().access_token;",
+            "if (token) {",
+            "    pm.collectionVariables.set('clientToken', token);",
+            "    var claims = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));",
+            "    pm.collectionVariables.set('clientUserId', claims.sub);",
+            "    console.log('clientToken and clientUserId saved: ' + claims.sub);",
+            "}"
+          ] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/x-www-form-urlencoded" }],
+            "body": { "mode": "urlencoded", "urlencoded": [
+              { "key": "client_id", "value": "digibank-frontend", "type": "text" },
+              { "key": "grant_type", "value": "password", "type": "text" },
+              { "key": "username", "value": "client1", "type": "text" },
+              { "key": "password", "value": "client1", "type": "text" }
+            ] },
+            "url": "{{keycloakUrl}}/realms/digibank/protocol/openid-connect/token"
+          }
+        },
+        {
+          "name": "Login as Bank Agent (agent1)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "var token = pm.response.json().access_token;",
+            "if (token) { pm.collectionVariables.set('agentToken', token); }"
+          ] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/x-www-form-urlencoded" }],
+            "body": { "mode": "urlencoded", "urlencoded": [
+              { "key": "client_id", "value": "digibank-frontend", "type": "text" },
+              { "key": "grant_type", "value": "password", "type": "text" },
+              { "key": "username", "value": "agent1", "type": "text" },
+              { "key": "password", "value": "agent1", "type": "text" }
+            ] },
+            "url": "{{keycloakUrl}}/realms/digibank/protocol/openid-connect/token"
+          }
+        },
+        {
+          "name": "Login as Administrator (admin1)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "var token = pm.response.json().access_token;",
+            "if (token) { pm.collectionVariables.set('adminToken', token); }"
+          ] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/x-www-form-urlencoded" }],
+            "body": { "mode": "urlencoded", "urlencoded": [
+              { "key": "client_id", "value": "digibank-frontend", "type": "text" },
+              { "key": "grant_type", "value": "password", "type": "text" },
+              { "key": "username", "value": "admin1", "type": "text" },
+              { "key": "password", "value": "admin1", "type": "text" }
+            ] },
+            "url": "{{keycloakUrl}}/realms/digibank/protocol/openid-connect/token"
+          }
+        }
+      ]
+    },
+    {
+      "name": "1. Templates (Admin)",
+      "item": [
+        {
+          "name": "Create template PAYMENT_SUCCESS / EMAIL",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "if (pm.response.code === 201) { pm.collectionVariables.set('templateId', pm.response.json().id); }"
+          ] } }],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"code\": \"PAYMENT_SUCCESS\",\n  \"notificationType\": \"PAYMENT\",\n  \"channel\": \"EMAIL\",\n  \"subject\": \"DigiBank - Paiement de {{amount}}\",\n  \"body\": \"Votre paiement de {{amount}} chez {{merchant}} a bien été effectué.\",\n  \"language\": \"fr\",\n  \"active\": true\n}" },
+            "url": "{{baseUrl}}/api/notifications/templates"
+          }
+        },
+        {
+          "name": "List templates",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{agentToken}}" }],
+            "url": "{{baseUrl}}/api/notifications/templates?size=50" }
+        },
+        {
+          "name": "Get templates by code",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{agentToken}}" }],
+            "url": "{{baseUrl}}/api/notifications/templates/code/LOAN_APPROVED" }
+        },
+        {
+          "name": "Update template (version +1)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"subject\": \"DigiBank - Paiement confirmé ({{amount}})\",\n  \"body\": \"Bonjour, votre paiement de {{amount}} chez {{merchant}} est confirmé.\"\n}" },
+            "url": "{{baseUrl}}/api/notifications/templates/{{templateId}}"
+          }
+        },
+        {
+          "name": "Preview template",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{agentToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"amount\": \"89.90 TND\",\n  \"merchant\": \"Monoprix\"\n}" },
+            "url": "{{baseUrl}}/api/notifications/templates/{{templateId}}/preview"
+          }
+        },
+        {
+          "name": "Deactivate template",
+          "request": { "method": "PATCH", "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{baseUrl}}/api/notifications/templates/{{templateId}}/deactivate" }
+        },
+        {
+          "name": "Activate template",
+          "request": { "method": "PATCH", "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{baseUrl}}/api/notifications/templates/{{templateId}}/activate" }
+        }
+      ]
+    },
+    {
+      "name": "2. Preferences (Client)",
+      "item": [
+        {
+          "name": "Effective preferences (type x channel matrix)",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{clientToken}}" }],
+            "url": "{{baseUrl}}/api/notifications/preferences/effective" }
+        },
+        {
+          "name": "Enable SMS for LOAN (create or update)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "if (pm.response.code < 300) { pm.collectionVariables.set('preferenceId', pm.response.json().id); }"
+          ] } }],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{clientToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"notificationType\": \"LOAN\",\n  \"channel\": \"SMS\",\n  \"enabled\": true\n}" },
+            "url": "{{baseUrl}}/api/notifications/preferences"
+          }
+        },
+        {
+          "name": "My saved preferences",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{clientToken}}" }],
+            "url": "{{baseUrl}}/api/notifications/preferences" }
+        },
+        {
+          "name": "Disable preference",
+          "request": { "method": "PATCH", "header": [{ "key": "Authorization", "value": "Bearer {{clientToken}}" }],
+            "url": "{{baseUrl}}/api/notifications/preferences/{{preferenceId}}/disable" }
+        },
+        {
+          "name": "Update preference",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{clientToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"enabled\": true\n}" },
+            "url": "{{baseUrl}}/api/notifications/preferences/{{preferenceId}}"
+          }
+        },
+        {
+          "name": "Delete preference (back to default)",
+          "request": { "method": "DELETE", "header": [{ "key": "Authorization", "value": "Bearer {{clientToken}}" }],
+            "url": "{{baseUrl}}/api/notifications/preferences/{{preferenceId}}" }
+        },
+        {
+          "name": "Agent: preferences of the client",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{agentToken}}" }],
+            "url": "{{baseUrl}}/api/notifications/preferences/users/{{clientUserId}}" }
+        }
+      ]
+    },
+    {
+      "name": "3. Notifications",
+      "item": [
+        {
+          "name": "Agent: send LOAN_APPROVED to client1 (template)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "if (pm.response.code === 201) { pm.collectionVariables.set('notificationId', pm.response.json().id); }"
+          ] } }],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{agentToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"userId\": \"{{clientUserId}}\",\n  \"type\": \"LOAN\",\n  \"priority\": \"HIGH\",\n  \"templateCode\": \"LOAN_APPROVED\",\n  \"language\": \"fr\",\n  \"variables\": { \"contractNumber\": \"CTR-2026-0001\", \"amount\": \"15000.00 TND\", \"reference\": \"LOAN-2026-0001\" },\n  \"sourceService\": \"postman\",\n  \"sourceEventId\": \"demo-loan-1\",\n  \"email\": \"client1@digibank.com\",\n  \"phoneNumber\": \"+21620123456\"\n}" },
+            "url": "{{baseUrl}}/api/notifications"
+          }
+        },
+        {
+          "name": "Agent: same event again (idempotent, same id)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{agentToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"userId\": \"{{clientUserId}}\",\n  \"type\": \"LOAN\",\n  \"priority\": \"HIGH\",\n  \"templateCode\": \"LOAN_APPROVED\",\n  \"variables\": { \"contractNumber\": \"CTR-2026-0001\", \"amount\": \"15000.00 TND\" },\n  \"sourceService\": \"postman\",\n  \"sourceEventId\": \"demo-loan-1\"\n}" },
+            "url": "{{baseUrl}}/api/notifications"
+          }
+        },
+        {
+          "name": "Agent: CRITICAL fraud alert (ignores opt-outs)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{agentToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"userId\": \"{{clientUserId}}\",\n  \"type\": \"FRAUD\",\n  \"priority\": \"CRITICAL\",\n  \"templateCode\": \"FRAUD_SUSPECTED\",\n  \"variables\": { \"amount\": \"2400.00 TND\" },\n  \"email\": \"client1@digibank.com\",\n  \"phoneNumber\": \"+21620123456\",\n  \"deviceToken\": \"demo-device-token-0001\"\n}" },
+            "url": "{{baseUrl}}/api/notifications"
+          }
+        },
+        {
+          "name": "Client: my notifications",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{clientToken}}" }],
+            "url": "{{baseUrl}}/api/notifications/my?page=0&size=20" }
+        },
+        {
+          "name": "Client: my unread notifications",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{clientToken}}" }],
+            "url": "{{baseUrl}}/api/notifications/my?unreadOnly=true" }
+        },
+        {
+          "name": "Client: unread count",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{clientToken}}" }],
+            "url": "{{baseUrl}}/api/notifications/my/unread-count" }
+        },
+        {
+          "name": "Client: get notification",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{clientToken}}" }],
+            "url": "{{baseUrl}}/api/notifications/{{notificationId}}" }
+        },
+        {
+          "name": "Client: deliveries of the notification",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "var list = pm.response.json();",
+            "if (Array.isArray(list) && list.length > 0) { pm.collectionVariables.set('deliveryId', list[list.length - 1].id); }"
+          ] } }],
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{clientToken}}" }],
+            "url": "{{baseUrl}}/api/notifications/{{notificationId}}/deliveries" }
+        },
+        {
+          "name": "Client: mark as read",
+          "request": { "method": "PATCH", "header": [{ "key": "Authorization", "value": "Bearer {{clientToken}}" }],
+            "url": "{{baseUrl}}/api/notifications/{{notificationId}}/read" }
+        },
+        {
+          "name": "Client: mark as unread",
+          "request": { "method": "PATCH", "header": [{ "key": "Authorization", "value": "Bearer {{clientToken}}" }],
+            "url": "{{baseUrl}}/api/notifications/{{notificationId}}/unread" }
+        },
+        {
+          "name": "Client: mark all as read",
+          "request": { "method": "PATCH", "header": [{ "key": "Authorization", "value": "Bearer {{clientToken}}" }],
+            "url": "{{baseUrl}}/api/notifications/my/read-all" }
+        },
+        {
+          "name": "Agent: all notifications (filters userId, status)",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{agentToken}}" }],
+            "url": "{{baseUrl}}/api/notifications?userId={{clientUserId}}&page=0&size=20" }
+        },
+        {
+          "name": "Admin: update notification",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"title\": \"Prêt approuvé (corrigé)\",\n  \"message\": \"Votre prêt CTR-2026-0001 a été approuvé.\",\n  \"priority\": \"HIGH\"\n}" },
+            "url": "{{baseUrl}}/api/notifications/{{notificationId}}"
+          }
+        },
+        {
+          "name": "Client: delete notification",
+          "request": { "method": "DELETE", "header": [{ "key": "Authorization", "value": "Bearer {{clientToken}}" }],
+            "url": "{{baseUrl}}/api/notifications/{{notificationId}}" }
+        }
+      ]
+    },
+    {
+      "name": "4. Admin (deliveries, retries, stats)",
+      "item": [
+        {
+          "name": "Statistics",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{baseUrl}}/api/notifications/admin/stats" }
+        },
+        {
+          "name": "Run retry scheduler now",
+          "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{baseUrl}}/api/notifications/admin/retry-deliveries" }
+        },
+        {
+          "name": "Get delivery",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{baseUrl}}/api/notifications/admin/deliveries/{{deliveryId}}" }
+        },
+        {
+          "name": "Requeue FAILED delivery",
+          "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{baseUrl}}/api/notifications/admin/deliveries/{{deliveryId}}/requeue" }
+        },
+        {
+          "name": "Provider receipt: mark delivery DELIVERED",
+          "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{baseUrl}}/api/notifications/admin/deliveries/{{deliveryId}}/delivered" }
+        },
+        {
+          "name": "Service status",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{baseUrl}}/api/notifications/admin/status" }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+spring:
+  application:
+    name: notification-alert-service-test
+  cloud:
+    config:
+      enabled: false
+  datasource:
+    url: jdbc:h2:mem:notification_test_db;DB_CLOSE_DELAY=-1;MODE=PostgreSQL
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+  sql:
+    init:
+      mode: never
+  jpa:
+    database-platform: org.hibernate.dialect.H2Dialect
+    hibernate:
+      ddl-auto: create-drop
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.H2Dialect
+    show-sql: false
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://localhost:8180/realms/digibank
+  kafka:
+    listener:
+      auto-startup: false
+    bootstrap-servers: localhost:9092
+eureka:
+  client:
+    enabled: false
+notification:
+  delivery:
+    retry-poll-delay-ms: 600000

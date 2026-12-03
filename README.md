@@ -20,7 +20,7 @@ digibank/
     ├── transaction-service           :8084  PostgreSQL   (Feign -> bank-account)
     ├── card-payment-service          :8085  MySQL        (Feign -> bank-account)
     ├── loan-credit-service           :8086  PostgreSQL   (Feign -> kyc)
-    ├── financial-management-service  :8087  PostgreSQL
+    ├── notification-alert-service    :8087  PostgreSQL   (Kafka consumer, sends alerts)
     └── ai-assistant-service          :8088  MongoDB
 ```
 

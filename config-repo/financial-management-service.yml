@@ -1,8 +1,0 @@
-spring:
-  datasource:
-    url: jdbc:postgresql://localhost:5432/financial_db
-    username: digibank
-    password: digibank
-  jpa:
-    hibernate:
-      ddl-auto: update

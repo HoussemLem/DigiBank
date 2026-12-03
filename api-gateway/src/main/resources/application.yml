@@ -40,10 +40,10 @@ spring:
               uri: lb://loan-credit-service
               predicates:
                 - Path=/api/loans/**
-            - id: financial-management-service
-              uri: lb://financial-management-service
+            - id: notification-alert-service
+              uri: lb://notification-alert-service
               predicates:
-                - Path=/api/finance/**
+                - Path=/api/notifications/**
             - id: ai-assistant-service
               uri: lb://ai-assistant-service
               predicates:
