@@ -1,0 +1,21 @@
+# Profile "local": run this service alone on a laptop, WITHOUT Docker (no PostgreSQL, no Keycloak, no Kafka).
+#   mvn -pl services/transaction-service spring-boot:run -Dspring-boot.run.profiles=local
+# - in-memory H2 database (data reset at each restart)
+# - security disabled (see SecurityConfig.localSecurityFilterChain)
+# - still registers in Eureka if the discovery-server is running
+spring:
+  cloud:
+    config:
+      enabled: false   # do not take the PostgreSQL settings from the Config Server in this profile
+  datasource:
+    url: jdbc:h2:mem:transaction_db;DB_CLOSE_DELAY=-1
+    username: sa
+    password: ""
+    driver-class-name: org.h2.Driver
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+  h2:
+    console:
+      enabled: true
+      path: /h2-console

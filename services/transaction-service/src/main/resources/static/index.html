@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Console Transfer (Virement)</title>
+<style>
+  :root {
+    --bg: #141c1a; --head: #18211f; --panel: #1a2421; --line: #2a3733;
+    --input: #121917; --text: #e6ecea; --muted: #9aa8a4; --accent: #3cc49a;
+    --accent-ink: #0f1a16; --danger: #f07c7c; --warn: #e6b450; --info: #7fb3e8;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.45 "Segoe UI", system-ui, sans-serif; }
+  header { display: flex; align-items: center; justify-content: space-between;
+           padding: 14px 28px; background: var(--head); border-bottom: 1px solid var(--line); }
+  header h1 { margin: 0; font: 700 22px Georgia, "Times New Roman", serif; }
+  header label { color: var(--muted); font-size: 14px; display: flex; align-items: center; gap: 10px; }
+  header input { width: 260px; }
+  main { max-width: 1280px; margin: 0 auto; padding: 24px 20px 60px; }
+  .tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--line); margin-bottom: 18px; }
+  .tab { background: none; border: 0; color: var(--muted); padding: 12px 18px; font-size: 16px;
+         cursor: pointer; border-bottom: 3px solid transparent; }
+  .tab.active { color: var(--text); font-weight: 600; border-bottom-color: var(--accent); }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 6px;
+           padding: 16px 16px 18px; margin-bottom: 18px; }
+  .panel h2 { margin: 0 0 12px; font-size: 16px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr) auto; gap: 12px; align-items: end; }
+  .grid.row2 { grid-template-columns: repeat(3, 1fr) 2fr auto; margin-top: 12px; }
+  .field label { display: block; color: var(--muted); font-size: 14px; margin-bottom: 4px; }
+  input, select { width: 100%; background: var(--input); color: var(--text); border: 1px solid var(--line);
+                  border-radius: 4px; padding: 9px 10px; font: inherit; }
+  input:focus, select:focus { outline: 1px solid var(--accent); }
+  button.btn { background: var(--panel); color: var(--text); border: 1px solid var(--line);
+               border-radius: 4px; padding: 6px 11px; font: inherit; font-size: 14px; cursor: pointer; white-space: nowrap; }
+  button.btn:hover { border-color: var(--muted); }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent);
+                   font-weight: 600; padding: 9px 16px; font-size: 15px; }
+  button.danger { color: var(--danger); }
+  button.ghost { color: var(--muted); }
+  button:disabled { opacity: .35; cursor: not-allowed; }
+  .filters { display: flex; gap: 10px; margin-left: auto; font-weight: 400; }
+  .filters input, .filters select { width: 150px; padding: 6px 8px; font-size: 14px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; color: var(--muted); font-weight: 500; padding: 10px 8px; border-bottom: 1px solid var(--line); }
+  td { padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  td.num { font-variant-numeric: tabular-nums; }
+  td.actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+  .ref { font-family: Consolas, monospace; font-size: 12.5px; color: var(--muted); }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 12px; font-weight: 600;
+           border: 1px solid currentColor; }
+  .s-PENDING { color: var(--warn); } .s-VALIDATED { color: var(--info); } .s-COMPLETED { color: var(--accent); }
+  .s-REJECTED, .s-FAILED { color: var(--danger); } .s-CANCELLED { color: var(--muted); }
+  .ok { color: var(--accent); font-weight: 600; } .ko { color: var(--danger); font-weight: 600; }
+  .empty { color: var(--muted); padding: 14px 8px; }
+  #log { background: var(--input); border: 1px solid var(--line); border-radius: 4px; height: 300px;
+         overflow: auto; font: 13px/1.5 Consolas, monospace; padding: 4px 12px; }
+  .entry { border-bottom: 1px solid var(--line); padding: 8px 0; white-space: pre-wrap; }
+  .entry .code { font-weight: 700; margin-right: 6px; }
+  .c2 { color: var(--accent); } .c4 { color: var(--warn); } .c5, .c0 { color: var(--danger); }
+  .hidden { display: none; }
+  .editing { color: var(--warn); font-size: 13px; font-weight: 400; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Console Transfer (Virement)</h1>
+  <label>URL du service <input id="baseUrl" value=""></label>
+</header>
+
+<main>
+  <nav class="tabs">
+    <button class="tab active" data-tab="transfers">Virements</button>
+    <button class="tab" data-tab="details">Contrôles &amp; historique</button>
+  </nav>
+
+  <!-- ===================== Onglet Virements ===================== -->
+  <section id="tab-transfers">
+    <div class="panel">
+      <h2><span id="formTitle">Créer un virement</span> <span id="editing" class="editing"></span></h2>
+      <form id="form" autocomplete="off">
+        <div class="grid">
+          <div class="field"><label>Compte source</label><input id="f-source" type="number" value="1" required></div>
+          <div class="field"><label>Compte cible</label><input id="f-target" type="number" value="3" required></div>
+          <div class="field"><label>Montant</label><input id="f-amount" type="number" step="0.001" value="200"></div>
+          <div class="field"><label>Devise</label><input id="f-currency" value="TND"></div>
+          <div></div>
+        </div>
+        <div class="grid row2">
+          <div class="field"><label>Client</label><input id="f-client" value="client-ahmed"></div>
+          <div class="field"><label>Type</label>
+            <select id="f-type"><option>EXTERNAL_TRANSFER</option><option>INTERNAL_TRANSFER</option></select></div>
+          <div></div>
+          <div class="field"><label>Description</label><input id="f-desc" value="Loyer"></div>
+          <div style="display:flex;gap:8px">
+            <button class="btn primary" type="submit" id="submitBtn">Ajouter</button>
+            <button class="btn ghost hidden" type="button" id="cancelEdit">Annuler la modif</button>
+          </div>
+        </div>
+      </form>
+    </div>
+
+    <div class="panel">
+      <h2>Virements <button class="btn" id="refresh">Actualiser</button>
+        <span class="filters">
+          <input id="q-client" placeholder="clientId">
+          <input id="q-account" type="number" placeholder="accountId">
+          <select id="q-status"><option value="">Tous les statuts</option>
+            <option>PENDING</option><option>VALIDATED</option><option>COMPLETED</option>
+            <option>REJECTED</option><option>CANCELLED</option><option>FAILED</option></select>
+        </span>
+      </h2>
+      <table>
+        <thead><tr><th>ID</th><th>Référence</th><th>Client</th><th>Source → Cible</th>
+          <th>Montant</th><th>Type</th><th>Statut</th><th></th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ============ Onglet Contrôles & historique ============ -->
+  <section id="tab-details" class="hidden">
+    <div class="panel">
+      <h2>Virement n°
+        <input id="d-id" type="number" style="width:110px;padding:6px 8px">
+        <button class="btn" id="d-load">Afficher</button>
+        <span id="d-summary" style="font-weight:400;color:var(--muted)"></span>
+      </h2>
+    </div>
+    <div class="two">
+      <div class="panel"><h2>Contrôles (validations)</h2>
+        <table><thead><tr><th>Contrôle</th><th>Résultat</th><th>Raison</th></tr></thead>
+          <tbody id="d-validations"><tr><td colspan="3" class="empty">Choisis un virement.</td></tr></tbody></table>
+      </div>
+      <div class="panel"><h2>Historique des statuts</h2>
+        <table><thead><tr><th>Date</th><th>Ancien</th><th>Nouveau</th><th>Commentaire</th></tr></thead>
+          <tbody id="d-history"><tr><td colspan="4" class="empty">Choisis un virement.</td></tr></tbody></table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== Journal ===================== -->
+  <div class="panel">
+    <h2>Journal des requêtes <button class="btn" id="clearLog">Vider</button></h2>
+    <div id="log"></div>
+  </div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+$('baseUrl').value = location.origin.startsWith('http') ? location.origin : 'http://localhost:8083';
+let editingId = null;
+
+// ---------- appel HTTP + journal ----------
+async function api(method, path, body) {
+  const url = $('baseUrl').value.replace(/\/$/, '') + path;
+  let status = 0, data = null;
+  try {
+    const res = await fetch(url, {
+      method, headers: body ? { 'Content-Type': 'application/json' } : {},
+      body: body ? JSON.stringify(body) : undefined
+    });
+    status = res.status;
+    const text = await res.text();
+    try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+  } catch (e) {
+    data = 'Service injoignable : ' + e.message;
+  }
+  logEntry(status, method, path, body, data);
+  return { ok: status >= 200 && status < 300, status, data };
+}
+
+function logEntry(status, method, path, body, data) {
+  const div = document.createElement('div');
+  div.className = 'entry';
+  const code = document.createElement('span');
+  code.className = 'code c' + String(status)[0];
+  code.textContent = status || 'ERR';
+  div.append(code, method + ' ' + path);
+  if (body) div.append('\n→ ' + JSON.stringify(body, null, 2));
+  if (data !== null && data !== '') div.append('\n' + (typeof data === 'string' ? data : JSON.stringify(data, null, 2)));
+  $('log').prepend(div);
+}
+
+function toast(r) {
+  if (!r.ok && r.data) {
+    const d = r.data;
+    const msg = typeof d === 'string' ? d : (d.message || '') + (d.details && d.details.length ? '\n- ' + d.details.join('\n- ') : '');
+    alert(r.status + ' : ' + msg);
+  }
+}
+
+// ---------- liste ----------
+async function load() {
+  const p = new URLSearchParams();
+  if ($('q-client').value.trim()) p.set('clientId', $('q-client').value.trim());
+  if ($('q-account').value) p.set('accountId', $('q-account').value);
+  if ($('q-status').value) p.set('status', $('q-status').value);
+  const r = await api('GET', '/api/transactions' + (p.toString() ? '?' + p : ''));
+  const tbody = $('rows');
+  tbody.innerHTML = '';
+  if (!r.ok || !Array.isArray(r.data)) { tbody.innerHTML = '<tr><td colspan="8" class="empty">Impossible de charger la liste.</td></tr>'; return; }
+  if (!r.data.length) { tbody.innerHTML = '<tr><td colspan="8" class="empty">Aucun virement.</td></tr>'; return; }
+  r.data.sort((a, b) => a.id - b.id).forEach(t => tbody.append(row(t)));
+}
+
+function cell(text, cls) { const td = document.createElement('td'); if (cls) td.className = cls; td.textContent = text; return td; }
+function btn(label, cls, onClick, enabled = true) {
+  const b = document.createElement('button');
+  b.className = 'btn ' + (cls || ''); b.textContent = label; b.disabled = !enabled; b.onclick = onClick; return b;
+}
+
+function row(t) {
+  const tr = document.createElement('tr');
+  const st = document.createElement('td');
+  st.innerHTML = `<span class="badge s-${t.status}">${t.status}</span>`;
+  tr.append(cell(t.id), cell(t.reference, 'ref'), cell(t.clientId),
+            cell(t.sourceAccountId + ' → ' + t.targetAccountId, 'num'),
+            cell(Number(t.amount).toLocaleString('fr-FR') + ' ' + t.currency, 'num'),
+            cell(t.type === 'INTERNAL_TRANSFER' ? 'Interne' : 'Externe'), st);
+  const a = document.createElement('td'); a.className = 'actions';
+  const s = t.status;
+  a.append(
+    btn('Valider', '', () => action(t.id, 'validate'), s === 'PENDING'),
+    btn('Exécuter', '', () => action(t.id, 'execute'), s === 'VALIDATED'),
+    btn('Annuler', '', () => cancel(t.id), s === 'PENDING' || s === 'VALIDATED'),
+    btn('Modifier', '', () => startEdit(t), s === 'PENDING'),
+    btn('Détails', '', () => showDetails(t.id)),
+    btn('Supprimer', 'danger', () => remove(t.id))
+  );
+  tr.append(a);
+  return tr;
+}
+
+// ---------- CRUD ----------
+function formBody() {
+  return {
+    sourceAccountId: Number($('f-source').value) || null,
+    targetAccountId: Number($('f-target').value) || null,
+    clientId: $('f-client').value.trim(),
+    amount: $('f-amount').value === '' ? null : Number($('f-amount').value),
+    currency: $('f-currency').value.trim() || null,
+    description: $('f-desc').value.trim() || null,
+    type: $('f-type').value
+  };
+}
+
+$('form').onsubmit = async e => {
+  e.preventDefault();
+  const r = editingId
+    ? await api('PUT', '/api/transactions/' + editingId, formBody())
+    : await api('POST', '/api/transactions', formBody());
+  toast(r);
+  if (r.ok) { stopEdit(); load(); }
+};
+
+function startEdit(t) {
+  editingId = t.id;
+  $('f-source').value = t.sourceAccountId; $('f-target').value = t.targetAccountId;
+  $('f-amount').value = t.amount; $('f-currency').value = t.currency;
+  $('f-client').value = t.clientId; $('f-type').value = t.type; $('f-desc').value = t.description || '';
+  $('formTitle').textContent = 'Modifier un virement';
+  $('editing').textContent = '(virement n°' + t.id + ')';
+  $('submitBtn').textContent = 'Enregistrer';
+  $('cancelEdit').classList.remove('hidden');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+function stopEdit() {
+  editingId = null;
+  $('formTitle').textContent = 'Créer un virement'; $('editing').textContent = '';
+  $('submitBtn').textContent = 'Ajouter'; $('cancelEdit').classList.add('hidden');
+}
+$('cancelEdit').onclick = stopEdit;
+
+async function remove(id) {
+  if (!confirm('Supprimer le virement n°' + id + ' ?')) return;
+  const r = await api('DELETE', '/api/transactions/' + id);
+  toast(r); if (r.ok) load();
+}
+
+// ---------- actions métier ----------
+async function action(id, verb) {
+  const r = await api('POST', `/api/transactions/${id}/${verb}`);
+  toast(r); load();
+  if (r.ok && verb === 'validate' && r.data.status === 'REJECTED') showDetails(id);
+}
+async function cancel(id) {
+  const reason = prompt('Raison de l\'annulation (optionnel) :', 'Le client a changé d\'avis');
+  if (reason === null) return;
+  const r = await api('POST', `/api/transactions/${id}/cancel`, { reason });
+  toast(r); load();
+}
+
+// ---------- détails ----------
+async function showDetails(id) {
+  switchTab('details');
+  $('d-id').value = id;
+  const t = await api('GET', '/api/transactions/' + id);
+  if (!t.ok) { toast(t); return; }
+  $('d-summary').innerHTML = `${t.data.reference} · ${t.data.sourceAccountId} → ${t.data.targetAccountId} · ${t.data.amount} ${t.data.currency} · <span class="badge s-${t.data.status}">${t.data.status}</span>`;
+  const v = await api('GET', `/api/transactions/${id}/validations`);
+  const vb = $('d-validations'); vb.innerHTML = '';
+  if (!v.data || !v.data.length) vb.innerHTML = '<tr><td colspan="3" class="empty">Pas encore validé.</td></tr>';
+  else v.data.forEach(c => {
+    const tr = document.createElement('tr');
+    tr.append(cell(c.checkType), cell(c.passed ? 'OK' : 'ÉCHEC', c.passed ? 'ok' : 'ko'), cell(c.reason));
+    vb.append(tr);
+  });
+  const h = await api('GET', `/api/transactions/${id}/history`);
+  const hb = $('d-history'); hb.innerHTML = '';
+  (h.data || []).forEach(e => {
+    const tr = document.createElement('tr');
+    tr.append(cell(new Date(e.changeDate).toLocaleString('fr-FR')), cell(e.oldStatus || '—'), cell(e.newStatus), cell(e.comment || ''));
+    hb.append(tr);
+  });
+}
+$('d-load').onclick = () => $('d-id').value && showDetails($('d-id').value);
+
+// ---------- onglets & divers ----------
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+  $('tab-transfers').classList.toggle('hidden', name !== 'transfers');
+  $('tab-details').classList.toggle('hidden', name !== 'details');
+  if (name === 'transfers') load();
+}
+document.querySelectorAll('.tab').forEach(b => b.onclick = () => switchTab(b.dataset.tab));
+$('refresh').onclick = load;
+$('q-status').onchange = load;
+$('q-client').onchange = load;
+$('q-account').onchange = load;
+$('clearLog').onclick = () => $('log').innerHTML = '';
+load();
+</script>
+</body>
+</html>

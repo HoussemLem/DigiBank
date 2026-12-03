@@ -5,3 +5,42 @@ spring:
     name: transaction-service
   config:
     import: "optional:configserver:http://localhost:8888"
+  # Default values; the Config Server (config-repo/transaction-service.yml) gives the same ones.
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/transaction_db}
+    username: ${SPRING_DATASOURCE_USERNAME:digibank}
+    password: ${SPRING_DATASOURCE_PASSWORD:digibank}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/digibank}
+
+eureka:
+  instance:
+    prefer-ip-address: true
+  client:
+    service-url:
+      defaultZone: ${EUREKA_SERVER_URL:http://localhost:8761/eureka/}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+app:
+  transfer:
+    daily-limit: 5000             # max amount (TND) transferred per source account per day
+  bank-account:
+    # false = Bank Account service not ready yet: account checks are simulated locally
+    #         (every account ACTIVE with 10 000 TND, except 99 = BLOCKED and 404 = does not exist).
+    # true  = real OpenFeign calls to bank-account-service through Eureka.
+    enabled: false
+    service-name: bank-account-service
+  seed:
+    enabled: true                 # insert 5 demo transfers when the table is empty
