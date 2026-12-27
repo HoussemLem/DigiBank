@@ -27,7 +27,7 @@ public class BankAccountGateway {
         }
         try {
             AccountValidationDto validation = client.validate(accountId);
-            if (validation == null || !validation.valid()) {
+            if (validation == null || !validation.active()) {
                 String status = validation != null ? validation.status() : "UNKNOWN";
                 throw new IllegalStateException("Compte bancaire " + accountId + " inactif (statut: " + status + ")");
             }

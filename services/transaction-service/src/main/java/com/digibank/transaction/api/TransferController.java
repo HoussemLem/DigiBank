@@ -4,6 +4,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import com.digibank.transaction.dto.*;
 import com.digibank.transaction.domain.enums.TransferStatus;
@@ -52,6 +53,7 @@ public class TransferController {
 
     /** Delete a transfer (forbidden once COMPLETED). */
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMINISTRATOR')")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         transferService.delete(id);
         return ResponseEntity.noContent().build();

@@ -17,42 +17,9 @@ spring:
           globalcors:
             cors-configurations:
               '[/**]':
-                allowedOrigins: "http://localhost:3000"
+                allowedOrigins: "http://localhost:3000,http://localhost:5173"
                 allowedMethods: "*"
                 allowedHeaders: "*"
-          routes:
-            - id: user-service
-              uri: lb://user-service
-              predicates:
-                - Path=/api/users/**
-            - id: kyc-service
-              uri: lb://kyc-service
-              predicates:
-                - Path=/api/kyc/**
-            - id: bank-account-service
-              uri: lb://bank-account-service
-              predicates:
-                - Path=/api/accounts/**,/api/reservations/**
-            - id: transaction-service
-              uri: lb://transaction-service
-              predicates:
-                - Path=/api/transactions/**
-            - id: card-payment-service
-              uri: lb://card-payment-service
-              predicates:
-                - Path=/api/cards/**,/api/payments/**,/api/card-types/**
-            - id: loan-credit-service
-              uri: lb://loan-credit-service
-              predicates:
-                - Path=/api/loans/**
-            - id: notification-alert-service
-              uri: lb://notification-alert-service
-              predicates:
-                - Path=/api/notifications/**
-            - id: ai-assistant-service
-              uri: lb://ai-assistant-service
-              predicates:
-                - Path=/api/assistant/**
 
 eureka:
   instance:

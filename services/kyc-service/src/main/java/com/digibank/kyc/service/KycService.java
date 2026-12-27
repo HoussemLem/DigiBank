@@ -48,14 +48,25 @@ public class KycService {
      * @return la demande KYC créée
      */
     public KycResponse create(KycCreateRequest request) {
-        // Vérification synchrone de l'existence de l'utilisateur via OpenFeign + Circuit Breaker
+        // Keep the explicit user-service check for internal callers that use this method.
         UserSummaryResponse user = userClient.getUserById(request.userId());
         if (user == null || user.fallback()) {
             throw new UserServiceUnavailableException(
                     "USER-SERVICE est temporairement indisponible, impossible de vérifier l'utilisateur : "
                             + request.userId());
         }
+        return saveRequest(request);
+    }
 
+    /**
+     * For a request already authenticated and owner-checked by KycController, the signed JWT
+     * is the identity proof. Avoid making case creation depend on a second service call.
+     */
+    public KycResponse createAuthenticated(KycCreateRequest request) {
+        return saveRequest(request);
+    }
+
+    private KycResponse saveRequest(KycCreateRequest request) {
         if (kycRequestRepository.findByUserId(request.userId()).isPresent()) {
             throw new DuplicateKycException(
                     "Une demande KYC existe déjà pour l'utilisateur : " + request.userId());
@@ -110,7 +121,7 @@ public class KycService {
     }
 
     /**
-     * Ajoute un document justificatif à une demande KYC (uniquement au statut PENDING).
+     * Ajoute un document justificatif à une demande en attente ou rejetée.
      *
      * @param id      identifiant de la demande
      * @param request informations du document à attacher
@@ -118,7 +129,10 @@ public class KycService {
      */
     public KycResponse addDocument(String id, KycDocumentRequest request) {
         KycRequest kycRequest = getEntityById(id);
-        assertStatus(kycRequest, KycStatus.PENDING, "ajouter un document");
+        if (kycRequest.getStatus() != KycStatus.PENDING && kycRequest.getStatus() != KycStatus.REJECTED) {
+            throw new InvalidKycStateException(
+                    "Impossible d'ajouter un document lorsque la demande est au statut " + kycRequest.getStatus());
+        }
 
         if (kycRequest.getDocuments() == null) {
             kycRequest.setDocuments(new ArrayList<>());
@@ -136,7 +150,7 @@ public class KycService {
     }
 
     /**
-     * Soumet une demande KYC pour vérification (PENDING -> UNDER_REVIEW).
+     * Soumet ou resoumet une demande KYC pour vérification (PENDING/REJECTED -> UNDER_REVIEW).
      * Nécessite au moins un document attaché.
      *
      * @param id identifiant de la demande
@@ -144,7 +158,11 @@ public class KycService {
      */
     public KycResponse submitForReview(String id) {
         KycRequest kycRequest = getEntityById(id);
-        assertStatus(kycRequest, KycStatus.PENDING, "soumettre la demande pour vérification");
+        if (kycRequest.getStatus() != KycStatus.PENDING && kycRequest.getStatus() != KycStatus.REJECTED) {
+            throw new InvalidKycStateException(
+                    "Impossible de soumettre la demande pour vérification lorsqu'elle est au statut "
+                            + kycRequest.getStatus());
+        }
 
         if (kycRequest.getDocuments() == null || kycRequest.getDocuments().isEmpty()) {
             throw new InvalidKycStateException(
@@ -153,7 +171,17 @@ public class KycService {
 
         kycRequest.setStatus(KycStatus.UNDER_REVIEW);
         kycRequest.setSubmittedAt(LocalDateTime.now());
+        kycRequest.setRejectionReason(null);
 
+        return KycMapper.toResponse(kycRequestRepository.save(kycRequest));
+    }
+
+    /** Agent confirms documents were received through the bank's secure channel. */
+    public KycResponse startAgentReview(String id) {
+        KycRequest kycRequest = getEntityById(id);
+        assertStatus(kycRequest, KycStatus.PENDING, "démarrer la vérification après réception des documents");
+        kycRequest.setStatus(KycStatus.UNDER_REVIEW);
+        kycRequest.setSubmittedAt(LocalDateTime.now());
         return KycMapper.toResponse(kycRequestRepository.save(kycRequest));
     }
 
