@@ -55,6 +55,21 @@ public class BankAccountGateway {
         }
     }
 
+    /** Resolves a recipient's public bank account number to an internal ID inside the service boundary. */
+    public Optional<AccountDto> findAccountByNumber(String accountNumber) {
+        if (!enabled) {
+            throw new BankAccountUnavailableException("Recipient account lookup is temporarily unavailable");
+        }
+        try {
+            return Optional.ofNullable(client.getAccountByNumber(accountNumber));
+        } catch (FeignException.NotFound e) {
+            return Optional.empty();
+        } catch (Exception e) {
+            log.error("Bank Account unreachable while looking up a recipient account", e);
+            throw new BankAccountUnavailableException("Recipient account lookup is temporarily unavailable");
+        }
+    }
+
     public void debit(Long accountId, BigDecimal amount, String reference) {
         if (!enabled) {
             log.info("[SIMULATION] debit {} from account {} (ref {})", amount, accountId, reference);

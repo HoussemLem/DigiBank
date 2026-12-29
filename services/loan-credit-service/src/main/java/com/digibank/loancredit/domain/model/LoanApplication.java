@@ -28,6 +28,9 @@ public class LoanApplication {
     @Column(name = "requested_amount", nullable = false, precision = 15, scale = 2)
     private BigDecimal requestedAmount;
 
+    @Column(name = "declared_monthly_income", precision = 15, scale = 2)
+    private BigDecimal declaredMonthlyIncome;
+
     @Column(name = "duration_months", nullable = false)
     private int durationMonths;
 
@@ -148,6 +151,9 @@ public class LoanApplication {
     public BigDecimal getRequestedAmount() {
         return requestedAmount;
     }
+
+    public BigDecimal getDeclaredMonthlyIncome() { return declaredMonthlyIncome; }
+    public void setDeclaredMonthlyIncome(BigDecimal declaredMonthlyIncome) { this.declaredMonthlyIncome = declaredMonthlyIncome; }
 
     public void setRequestedAmount(BigDecimal requestedAmount) {
         this.requestedAmount = requestedAmount;

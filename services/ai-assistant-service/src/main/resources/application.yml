@@ -3,6 +3,15 @@ server:
 spring:
   application:
     name: ai-assistant-service
+  ai:
+    model:
+      chat: google-genai
+    google:
+      genai:
+        api-key: ${GEMINI_API_KEY:}
+        chat:
+          model: ${GEMINI_MODEL:gemini-3.8-flash}
+          temperature: 0.3
   config:
     import: "optional:configserver:http://localhost:8888"
   data:

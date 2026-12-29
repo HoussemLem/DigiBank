@@ -31,11 +31,16 @@ public class Payment {
     private PaymentStatus status = PaymentStatus.PENDING;
 
     private LocalDateTime paymentDate;
+    @Column(name = "created_at", nullable = false)
+    private LocalDateTime createdAt = LocalDateTime.now();
     private String failureReason;
 
     @ManyToOne(fetch = FetchType.EAGER, optional = false)
     @JoinColumn(name = "card_id")
     private Card card;
+
+    @PrePersist
+    void initializeCreatedAt() { if (createdAt == null) createdAt = LocalDateTime.now(); }
 
     public boolean authorize() {
         if (card.getStatus() != CardStatus.ACTIVE) {

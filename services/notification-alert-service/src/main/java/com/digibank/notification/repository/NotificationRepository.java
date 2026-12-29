@@ -13,6 +13,7 @@ import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
 import java.util.Optional;
+import java.util.Collection;
 import java.util.UUID;
 
 @Repository
@@ -26,6 +27,10 @@ public interface NotificationRepository extends JpaRepository<Notification, UUID
 
     Page<Notification> findByUserIdAndTypeOrderByCreatedAtDesc(UUID userId, NotificationType type, Pageable pageable);
 
+    Page<Notification> findByUserIdInOrderByCreatedAtDesc(Collection<UUID> userIds, Pageable pageable);
+    Page<Notification> findByUserIdInAndReadAtIsNullOrderByCreatedAtDesc(Collection<UUID> userIds, Pageable pageable);
+    Page<Notification> findByUserIdInAndTypeOrderByCreatedAtDesc(Collection<UUID> userIds, NotificationType type, Pageable pageable);
+
     Page<Notification> findByStatusOrderByCreatedAtDesc(NotificationStatus status, Pageable pageable);
 
     Page<Notification> findByUserIdAndStatusOrderByCreatedAtDesc(UUID userId, NotificationStatus status, Pageable pageable);
@@ -33,10 +38,11 @@ public interface NotificationRepository extends JpaRepository<Notification, UUID
     Page<Notification> findAllByOrderByCreatedAtDesc(Pageable pageable);
 
     long countByUserIdAndReadAtIsNull(UUID userId);
+    long countByUserIdInAndReadAtIsNull(Collection<UUID> userIds);
 
     long countByStatus(NotificationStatus status);
 
     @Modifying(clearAutomatically = true)
-    @Query("UPDATE Notification n SET n.readAt = :readAt WHERE n.userId = :userId AND n.readAt IS NULL")
-    int markAllAsRead(@Param("userId") UUID userId, @Param("readAt") LocalDateTime readAt);
+    @Query("UPDATE Notification n SET n.readAt = :readAt WHERE n.userId IN :userIds AND n.readAt IS NULL")
+    int markAllAsRead(@Param("userIds") Collection<UUID> userIds, @Param("readAt") LocalDateTime readAt);
 }

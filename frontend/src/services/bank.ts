@@ -70,13 +70,14 @@ export const transfersApi = {
     api.get<Transfer[]>('/api/transactions', { params }).then((r) => r.data),
   get: (id: number) => api.get<Transfer>(`/api/transactions/${id}`).then((r) => r.data),
   byReference: (reference: string) => api.get<Transfer>(`/api/transactions/reference/${encodeURIComponent(reference)}`).then((r) => r.data),
-  create: (data: TransferRequest) => api.post<Transfer>('/api/transactions', data).then((r) => r.data),
+  create: (data: TransferRequest, idempotencyKey?: string) => api.post<Transfer>('/api/transactions', data, { headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined }).then((r) => r.data),
   update: (id: number, data: TransferRequest) => api.put<Transfer>(`/api/transactions/${id}`, data).then((r) => r.data),
   remove: (id: number) => api.delete(`/api/transactions/${id}`),
   history: (id: number) => api.get<TransferHistory[]>(`/api/transactions/${id}/history`).then((r) => r.data),
   validations: (id: number) => api.get<TransferValidation[]>(`/api/transactions/${id}/validations`).then((r) => r.data),
   validate: (id: number) => api.post<Transfer>(`/api/transactions/${id}/validate`).then((r) => r.data),
   execute: (id: number) => api.post<Transfer>(`/api/transactions/${id}/execute`).then((r) => r.data),
+  approveHighValue: (id: number) => api.post<Transfer>(`/api/transactions/${id}/approve`).then((r) => r.data),
   cancel: (id: number, reason?: string) =>
     api.post<Transfer>(`/api/transactions/${id}/cancel`, { reason }).then((r) => r.data),
 };
@@ -127,7 +128,7 @@ export const loansApi = {
   applicationHistory: (id: number) => api.get<LoanApplicationHistory[]>(`/api/loans/applications/${id}/history`).then((r) => r.data),
   applicationDecision: (id: number) => api.get<Record<string, unknown>>(`/api/loans/applications/${id}/decision`).then((r) => r.data),
   withdraw: (id: number) => api.patch<LoanApplication>(`/api/loans/applications/${id}/withdraw`).then((r) => r.data),
-  reapply: (data: { previousApplicationId: number; requestedAmount: number; durationMonths: number; purpose: string }) => api.post<LoanApplication>('/api/loans/applications/reapply', data).then((r) => r.data),
+  reapply: (data: { previousApplicationId: number; requestedAmount: number; monthlyIncome: number; durationMonths: number; purpose: string }) => api.post<LoanApplication>('/api/loans/applications/reapply', data).then((r) => r.data),
   installments: (loanItemId: number) => api.get<LoanInstallment[]>(`/api/loans/items/${loanItemId}/installments`).then((r) => r.data),
   registerPayment: (loanItemId: number, amount: number) => api.post(`/api/loans/items/${loanItemId}/payments`, { amount }).then((r) => r.data),
   itemsByAccount: (accountId: number, params?: { page?: number; size?: number }) => api.get<PageResponse<LoanItem>>(`/api/loans/items/account/${accountId}`, { params }).then((r) => r.data),
@@ -177,6 +178,27 @@ export const notificationAdminApi = {
   markDeliveryComplete: (id: string) => api.post<Record<string, unknown>>(`/api/notifications/admin/deliveries/${id}/delivered`).then((r) => r.data),
 };
 
+export type BankingAlert = {
+  id: string; sourceEventId?: string; sourceService: string; category: string; title: string; description: string;
+  severity: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL'; status: 'OPEN' | 'ACKNOWLEDGED' | 'RESOLVED';
+  accountId?: number; clientUserId?: string; assignedTo?: string; resolutionNote?: string;
+  createdAt: string; acknowledgedAt?: string; resolvedAt?: string; escalatedAt?: string;
+};
+export type BankingAlertPage = { content: BankingAlert[]; totalElements: number; totalPages: number; number: number };
+export type BankingAlertStats = { total: number; byStatus: Record<string, number>; bySeverity: Record<string, number> };
+export const alertsApi = {
+  list: (params?: { status?: string; severity?: string; page?: number; size?: number }) =>
+    api.get<BankingAlertPage>('/api/alerts', { params }).then((r) => r.data),
+  stats: () => api.get<BankingAlertStats>('/api/alerts/stats').then((r) => r.data),
+  get: (id: string) => api.get<BankingAlert>(`/api/alerts/${id}`).then((r) => r.data),
+  create: (data: { category: string; title: string; description: string; severity: string; accountId?: number; clientUserId?: string }) => api.post<BankingAlert>('/api/alerts', data).then((r) => r.data),
+  update: (id: string, data: { category: string; title: string; description: string; severity: string; accountId?: number; clientUserId?: string }) => api.put<BankingAlert>(`/api/alerts/${id}`, data).then((r) => r.data),
+  remove: (id: string) => api.delete(`/api/alerts/${id}`),
+  acknowledge: (id: string) => api.patch<BankingAlert>(`/api/alerts/${id}/acknowledge`).then((r) => r.data),
+  resolve: (id: string, note: string) => api.patch<BankingAlert>(`/api/alerts/${id}/resolve`, { note }).then((r) => r.data),
+  reopen: (id: string) => api.patch<BankingAlert>(`/api/alerts/${id}/reopen`).then((r) => r.data),
+};
+
 export const notificationsApi = {
   mine: (params?: { unreadOnly?: boolean; type?: string; page?: number; size?: number }) =>
     api.get<{ content: Notification[]; totalElements: number }>('/api/notifications/my', { params }).then((r) => r.data),
@@ -204,6 +226,8 @@ export const notificationTemplatesApi = {
 };
 
 export const assistantApi = {
+  chat: (payload: { message: string; history: import('@/types').AssistantChatTurn[]; context: import('@/types').AssistantChatContext | null }) =>
+    api.post<{ message: string }>('/api/assistant/chat', payload).then((r) => r.data),
   insights: (snapshot: { availableBalance: number; accountCount: number; activeAccountCount: number; openLoanApplications: number; unreadNotifications: number; currency: string; last30DayDebits: number; last30DayCredits: number; question?: string }) =>
     api.post<AssistantInsightResponse>('/api/assistant/insights', snapshot).then((r) => r.data),
 };

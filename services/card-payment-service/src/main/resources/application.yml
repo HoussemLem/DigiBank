@@ -41,6 +41,9 @@ app:
   kafka:
     topics:
       payment-completed: payment-completed
+      payment-failed: payment-failed
+  alerting:
+    high-value-payment-threshold: ${HIGH_VALUE_PAYMENT_THRESHOLD:5000}
 
 eureka:
   instance:

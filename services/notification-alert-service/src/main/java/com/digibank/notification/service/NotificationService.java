@@ -20,6 +20,7 @@ import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /** Reading and managing notifications that already exist (creation goes through NotificationOrchestrator). */
@@ -39,13 +40,19 @@ public class NotificationService {
     @Transactional(readOnly = true)
     public Page<NotificationResponse> getMyNotifications(UUID userId, boolean unreadOnly, NotificationType type,
                                                          Pageable pageable) {
+        return getMyNotifications(Set.of(userId), unreadOnly, type, pageable);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<NotificationResponse> getMyNotifications(Set<UUID> userIds, boolean unreadOnly, NotificationType type,
+                                                         Pageable pageable) {
         Page<Notification> page;
         if (unreadOnly) {
-            page = notificationRepository.findByUserIdAndReadAtIsNullOrderByCreatedAtDesc(userId, pageable);
+            page = notificationRepository.findByUserIdInAndReadAtIsNullOrderByCreatedAtDesc(userIds, pageable);
         } else if (type != null) {
-            page = notificationRepository.findByUserIdAndTypeOrderByCreatedAtDesc(userId, type, pageable);
+            page = notificationRepository.findByUserIdInAndTypeOrderByCreatedAtDesc(userIds, type, pageable);
         } else {
-            page = notificationRepository.findByUserIdOrderByCreatedAtDesc(userId, pageable);
+            page = notificationRepository.findByUserIdInOrderByCreatedAtDesc(userIds, pageable);
         }
         return page.map(NotificationResponse::new);
     }
@@ -67,36 +74,63 @@ public class NotificationService {
 
     @Transactional(readOnly = true)
     public NotificationResponse getNotification(UUID id, UUID currentUserId, boolean isStaff) {
-        return new NotificationResponse(getVisibleNotification(id, currentUserId, isStaff));
+        return getNotification(id, Set.of(currentUserId), isStaff);
+    }
+
+    @Transactional(readOnly = true)
+    public NotificationResponse getNotification(UUID id, Set<UUID> currentUserIds, boolean isStaff) {
+        return new NotificationResponse(getVisibleNotification(id, currentUserIds, isStaff));
     }
 
     @Transactional(readOnly = true)
     public List<NotificationDeliveryResponse> getDeliveries(UUID id, UUID currentUserId, boolean isStaff) {
-        getVisibleNotification(id, currentUserId, isStaff);
+        return getDeliveries(id, Set.of(currentUserId), isStaff);
+    }
+
+    @Transactional(readOnly = true)
+    public List<NotificationDeliveryResponse> getDeliveries(UUID id, Set<UUID> currentUserIds, boolean isStaff) {
+        getVisibleNotification(id, currentUserIds, isStaff);
         return deliveryRepository.findByNotificationId(id).stream()
                 .map(NotificationDeliveryResponse::new)
                 .toList();
     }
 
     public NotificationResponse markAsRead(UUID id, UUID currentUserId) {
-        Notification notification = getOwnNotification(id, currentUserId);
+        return markAsRead(id, Set.of(currentUserId));
+    }
+
+    public NotificationResponse markAsRead(UUID id, Set<UUID> currentUserIds) {
+        Notification notification = getOwnNotification(id, currentUserIds);
         notification.markAsRead();
         return new NotificationResponse(notificationRepository.save(notification));
     }
 
     public NotificationResponse markAsUnread(UUID id, UUID currentUserId) {
-        Notification notification = getOwnNotification(id, currentUserId);
+        return markAsUnread(id, Set.of(currentUserId));
+    }
+
+    public NotificationResponse markAsUnread(UUID id, Set<UUID> currentUserIds) {
+        Notification notification = getOwnNotification(id, currentUserIds);
         notification.markAsUnread();
         return new NotificationResponse(notificationRepository.save(notification));
     }
 
     public int markAllAsRead(UUID userId) {
-        return notificationRepository.markAllAsRead(userId, LocalDateTime.now());
+        return markAllAsRead(Set.of(userId));
+    }
+
+    public int markAllAsRead(Set<UUID> userIds) {
+        return notificationRepository.markAllAsRead(userIds, LocalDateTime.now());
     }
 
     @Transactional(readOnly = true)
     public long countUnread(UUID userId) {
-        return notificationRepository.countByUserIdAndReadAtIsNull(userId);
+        return countUnread(Set.of(userId));
+    }
+
+    @Transactional(readOnly = true)
+    public long countUnread(Set<UUID> userIds) {
+        return notificationRepository.countByUserIdInAndReadAtIsNull(userIds);
     }
 
     /** Administrative correction of a notification text; deliveries already sent are not re-sent. */
@@ -112,8 +146,12 @@ public class NotificationService {
 
     /** The owner can remove a notification from their inbox; an administrator can remove any. */
     public void deleteNotification(UUID id, UUID currentUserId, boolean isAdmin) {
+        deleteNotification(id, Set.of(currentUserId), isAdmin);
+    }
+
+    public void deleteNotification(UUID id, Set<UUID> currentUserIds, boolean isAdmin) {
         Notification notification = getNotificationEntity(id);
-        if (!isAdmin && !notification.getUserId().equals(currentUserId)) {
+        if (!isAdmin && !currentUserIds.contains(notification.getUserId())) {
             throw new UnauthorizedOperationException("You can only delete your own notifications.");
         }
         notificationRepository.delete(notification);
@@ -142,17 +180,17 @@ public class NotificationService {
                 .orElseThrow(() -> new ResourceNotFoundException("Notification not found with id: " + id));
     }
 
-    private Notification getVisibleNotification(UUID id, UUID currentUserId, boolean isStaff) {
+    private Notification getVisibleNotification(UUID id, Set<UUID> currentUserIds, boolean isStaff) {
         Notification notification = getNotificationEntity(id);
-        if (!isStaff && !notification.getUserId().equals(currentUserId)) {
+        if (!isStaff && !currentUserIds.contains(notification.getUserId())) {
             throw new UnauthorizedOperationException("You can only access your own notifications.");
         }
         return notification;
     }
 
-    private Notification getOwnNotification(UUID id, UUID currentUserId) {
+    private Notification getOwnNotification(UUID id, Set<UUID> currentUserIds) {
         Notification notification = getNotificationEntity(id);
-        if (!notification.getUserId().equals(currentUserId)) {
+        if (!currentUserIds.contains(notification.getUserId())) {
             throw new UnauthorizedOperationException("Only the recipient can change the read state of a notification.");
         }
         return notification;

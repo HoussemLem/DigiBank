@@ -16,6 +16,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.UUID;
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
 
 @Slf4j
 @Service
@@ -32,6 +34,12 @@ public class PaymentService {
 
     @Value("${app.kafka.topics.payment-completed:payment-completed}")
     private String paymentCompletedTopic;
+
+    @Value("${app.kafka.topics.payment-failed:payment-failed}")
+    private String paymentFailedTopic;
+
+    @Value("${app.alerting.high-value-payment-threshold:5000}")
+    private BigDecimal highValuePaymentThreshold;
 
     @Transactional(readOnly = true)
     public List<Payment> findAll() {
@@ -61,6 +69,14 @@ public class PaymentService {
         payment.setStatus(PaymentStatus.PENDING);
 
         if (payment.authorize()) {
+            String limitFailure = checkCumulativeLimits(card, req.getAmount());
+            if (limitFailure != null) {
+                payment.setStatus(PaymentStatus.FAILED);
+                payment.setFailureReason(limitFailure);
+            }
+        }
+
+        if (payment.getStatus() == PaymentStatus.PENDING) {
             try {
                 bankAccountGateway.reserveFunds(
                         card.getAccountId(), req.getAmount(), payment.getReference(), req.getCurrency());
@@ -69,7 +85,9 @@ public class PaymentService {
                 payment.setFailureReason(ex.getMessage());
             }
         }
-        return paymentRepository.save(payment);
+        Payment saved = paymentRepository.save(payment);
+        if (saved.getStatus() == PaymentStatus.FAILED) publishPaymentFailed(saved);
+        return saved;
     }
 
     public Payment confirm(Long id) {
@@ -109,5 +127,51 @@ public class PaymentService {
         } catch (Exception e) {
             log.warn("Failed publishing payment-completed event for {}: {}", reference, e.getMessage());
         }
+    }
+
+    /** A declined card payment becomes a reviewable risk signal in notification-alert-service. */
+    private void publishPaymentFailed(Payment payment) {
+        if (kafkaTemplate == null) return;
+        try {
+            long recentDeclines = paymentRepository.countByCardIdAndStatusAndCreatedAtAfter(
+                    payment.getCard().getId(), PaymentStatus.FAILED, LocalDateTime.now().minusHours(24));
+            String severity = recentDeclines >= 3 ? "CRITICAL" : payment.getAmount() != null && highValuePaymentThreshold != null
+                    && payment.getAmount().compareTo(highValuePaymentThreshold) >= 0 ? "HIGH" : "MEDIUM";
+            String description = "Card payment " + payment.getReference() + " was declined. Amount: "
+                    + payment.getAmount() + " " + payment.getCurrency() + ". Merchant: "
+                    + (payment.getMerchantName() == null ? "unknown" : payment.getMerchantName())
+                    + ". Reason: " + (payment.getFailureReason() == null ? "not provided" : payment.getFailureReason())
+                    + ". Declines on this card in the last 24 hours: " + recentDeclines;
+            String payload = "{\"eventId\":\"" + jsonEscape(payment.getReference()) + "\",\"accountId\":"
+                    + payment.getCard().getAccountId() + ",\"severity\":\"" + severity
+                    + "\",\"category\":\"PAYMENT_FAILURE\",\"title\":\"Card payment declined\",\"description\":\""
+                    + jsonEscape(description) + "\"}";
+            kafkaTemplate.send(paymentFailedTopic, payment.getReference(), payload);
+        } catch (Exception e) {
+            log.warn("Failed publishing declined-payment risk signal for {}: {}", payment.getReference(), e.getMessage());
+        }
+    }
+
+    private String checkCumulativeLimits(Card card, BigDecimal amount) {
+        LocalDateTime now = LocalDateTime.now();
+        List<PaymentStatus> counted = List.of(PaymentStatus.PENDING, PaymentStatus.COMPLETED);
+        if (card.getDailyLimit() != null) {
+            BigDecimal today = paymentRepository.sumSpendSince(card.getId(), counted, now.toLocalDate().atStartOfDay());
+            if (today.add(amount).compareTo(card.getDailyLimit()) > 0) {
+                return "Cumulative daily card limit exceeded: " + today.add(amount) + " / " + card.getDailyLimit();
+            }
+        }
+        if (card.getMonthlyLimit() != null) {
+            BigDecimal month = paymentRepository.sumSpendSince(card.getId(), counted, now.toLocalDate().withDayOfMonth(1).atStartOfDay());
+            if (month.add(amount).compareTo(card.getMonthlyLimit()) > 0) {
+                return "Cumulative monthly card limit exceeded: " + month.add(amount) + " / " + card.getMonthlyLimit();
+            }
+        }
+        return null;
+    }
+
+    private static String jsonEscape(String value) {
+        return value.replace("\\", "\\\\").replace("\"", "\\\"")
+                .replace("\r", "\\r").replace("\n", "\\n").replace("\t", "\\t");
     }
 }

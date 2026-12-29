@@ -55,7 +55,7 @@ public class LoanApplicationService {
                 .orElseThrow(() -> new ResourceNotFoundException("Loan product not found with id: " + request.getProductId()));
 
         EligibilityResult eligibility = eligibilityService.checkEligibility(
-                product, request.getRequestedAmount(), request.getDurationMonths(), applicantId, request.getAccountId());
+                product, request.getRequestedAmount(), request.getDurationMonths(), applicantId, request.getAccountId(), request.getMonthlyIncome());
 
         LoanApplication application = new LoanApplication(
                 product.getId(),
@@ -66,6 +66,7 @@ public class LoanApplicationService {
                 request.getDurationMonths(),
                 request.getPurpose()
         );
+        application.setDeclaredMonthlyIncome(request.getMonthlyIncome());
 
         if (eligibility.isEligible()) {
             application.setMonthlyPayment(eligibility.getCalculatedMonthlyPayment());
@@ -115,7 +116,7 @@ public class LoanApplicationService {
                 .orElseThrow(() -> new ResourceNotFoundException("Loan product not found: " + previousApp.getProductId()));
 
         EligibilityResult eligibility = eligibilityService.checkEligibility(
-                product, request.getRequestedAmount(), request.getDurationMonths(), applicantId, previousApp.getAccountId());
+                product, request.getRequestedAmount(), request.getDurationMonths(), applicantId, previousApp.getAccountId(), request.getMonthlyIncome());
 
         LoanApplication newApp = new LoanApplication(
                 product.getId(),
@@ -126,6 +127,7 @@ public class LoanApplicationService {
                 request.getDurationMonths(),
                 request.getPurpose()
         );
+        newApp.setDeclaredMonthlyIncome(request.getMonthlyIncome());
 
         if (eligibility.isEligible()) {
             newApp.setMonthlyPayment(eligibility.getCalculatedMonthlyPayment());

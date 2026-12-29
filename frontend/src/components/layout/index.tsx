@@ -4,7 +4,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { kycApi } from '@/services/bank';
 import type { UserRole } from '@/types';
 import {
-  Activity, ArrowLeftRight, BadgeCheck, Banknote, Bell, BriefcaseBusiness,
+  Activity, AlertTriangle, ArrowLeftRight, BadgeCheck, Banknote, Bell, BriefcaseBusiness,
   CreditCard, FileClock, Gauge, Landmark, LogOut,
   Menu, Shield, UserRound, X, CircleAlert,
 } from 'lucide-react';
@@ -25,12 +25,14 @@ const agentNav: NavItem[] = [
   { label: 'Loan applications', to: '/team/loans', icon: FileClock },
   { label: 'Account & transfer desk', to: '/team/accounts', icon: Landmark },
   { label: 'Notifications', to: '/team/notifications', icon: Bell },
+  { label: 'Alert review', to: '/team/alerts', icon: AlertTriangle },
 ];
 const adminNav: NavItem[] = [
   { label: 'Control center', to: '/admin', icon: Gauge },
   { label: 'Loan products', to: '/admin/loan-products', icon: Banknote },
   { label: 'Card catalogue', to: '/admin/card-types', icon: CreditCard },
   { label: 'Notification ops', to: '/admin/notifications', icon: Activity },
+  { label: 'Banking alerts', to: '/admin/alerts', icon: AlertTriangle },
   { label: 'Message templates', to: '/admin/notification-templates', icon: Bell },
   { label: 'Loan operations', to: '/admin/loan-operations', icon: Banknote },
   { label: 'Record review', to: '/admin/records', icon: FileClock },
@@ -103,6 +105,7 @@ export function ClientSiteLayout() {
     { label: 'Payments', to: '/transfers' },
     { label: 'Cards', to: '/cards' },
     { label: 'Borrowing', to: '/loans' },
+    { label: 'Digi assistant', to: '/assistant' },
     { label: 'Identity check', to: '/kyc' },
   ];
   return <div className="min-h-screen bg-[#f7f7f2] text-[#17251d]">

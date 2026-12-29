@@ -2,6 +2,7 @@ package com.digibank.transaction.service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,19 +37,46 @@ public class TransferServiceImpl implements ITransferService {
     private final TransferValidationRepository validationRepository;
     private final TransferStatusHistoryRepository historyRepository;
     private final BankAccountGateway bankAccount;
+    private final ApplicationEventPublisher events;
 
     @Value("${app.transfer.daily-limit:5000}")
     private BigDecimal dailyLimit;
+
+    @Value("${app.transfer.high-value-approval-threshold:3000}")
+    private BigDecimal highValueApprovalThreshold;
 
     // =================================================================== CRUD
 
     @Override
     @Transactional
     public TransferResponse create(TransferRequest request) {
+        return create(request, null);
+    }
+
+    @Override
+    @Transactional
+    public TransferResponse create(TransferRequest request, String idempotencyKey) {
+        Long targetAccountId = resolveTargetAccountId(request);
+        String key = idempotencyKey == null || idempotencyKey.isBlank() ? null : idempotencyKey.trim();
+        if (key != null) {
+            if (key.length() > 120) throw new BusinessException("Idempotency-Key must be 120 characters or fewer");
+            Optional<Transfer> existing = transferRepository.findByIdempotencyKey(key);
+            if (existing.isPresent()) {
+                Transfer previous = existing.get();
+                boolean sameRequest = previous.getSourceAccountId().equals(request.sourceAccountId())
+                        && previous.getTargetAccountId().equals(targetAccountId)
+                        && previous.getClientId().equals(request.clientId())
+                        && previous.getAmount().compareTo(request.amount()) == 0
+                        && previous.getCurrency().equalsIgnoreCase(request.currency() == null ? "TND" : request.currency());
+                if (!sameRequest) throw new BusinessException("This Idempotency-Key was already used for a different transfer");
+                return TransferResponse.from(previous);
+            }
+        }
         Transfer transfer = Transfer.builder()
                 .reference(generateReference())
+                .idempotencyKey(key)
                 .sourceAccountId(request.sourceAccountId())
-                .targetAccountId(request.targetAccountId())
+                .targetAccountId(targetAccountId)
                 .clientId(request.clientId())
                 .amount(request.amount())
                 .currency(request.currency() == null ? "TND" : request.currency())
@@ -104,7 +132,7 @@ public class TransferServiceImpl implements ITransferService {
             throw new BusinessException("Only a PENDING transfer can be modified (current status: " + transfer.getStatus() + ")");
         }
         transfer.setSourceAccountId(request.sourceAccountId());
-        transfer.setTargetAccountId(request.targetAccountId());
+        transfer.setTargetAccountId(resolveTargetAccountId(request));
         transfer.setClientId(request.clientId());
         transfer.setAmount(request.amount());
         transfer.setCurrency(request.currency() == null ? transfer.getCurrency() : request.currency());
@@ -149,6 +177,7 @@ public class TransferServiceImpl implements ITransferService {
         Optional<AccountDto> target = bankAccount.findAccount(transfer.getTargetAccountId());
         String statusProblem = accountProblem("Source", transfer.getSourceAccountId(), source);
         if (statusProblem == null) statusProblem = accountProblem("Target", transfer.getTargetAccountId(), target);
+        target.ifPresent(account -> transfer.setRecipientUserId(account.ownerId()));
         allPassed &= record(transfer, ValidationType.ACCOUNT_STATUS, statusProblem == null,
                 statusProblem == null ? "Both accounts are active" : statusProblem);
 
@@ -172,7 +201,12 @@ public class TransferServiceImpl implements ITransferService {
                         : "Daily limit exceeded: " + total + " > " + dailyLimit);
 
         if (allPassed) {
-            transfer.changeStatus(TransferStatus.VALIDATED, "All checks passed");
+            if (transfer.getAmount().compareTo(highValueApprovalThreshold) >= 0) {
+                transfer.changeStatus(TransferStatus.AWAITING_APPROVAL,
+                        "Checks passed; second approval required for a high-value transfer");
+            } else {
+                transfer.changeStatus(TransferStatus.VALIDATED, "All checks passed");
+            }
         } else {
             transfer.changeStatus(TransferStatus.REJECTED, "At least one check failed");
         }
@@ -216,7 +250,28 @@ public class TransferServiceImpl implements ITransferService {
 
         transfer.setCompletedAt(LocalDateTime.now());
         transfer.changeStatus(TransferStatus.COMPLETED, "Money transferred");
+        if (transfer.getRecipientUserId() != null) {
+            events.publishEvent(new TransferCompletedEvent(transfer.getReference(), transfer.getRecipientUserId(),
+                    transfer.getAmount(), transfer.getCurrency()));
+        }
         log.info("Transfer {} completed", ref);
+        return TransferResponse.from(transfer);
+    }
+
+    @Override
+    @Transactional
+    public TransferResponse approveHighValue(Long id, String approver) {
+        Transfer transfer = getOrThrow(id);
+        if (transfer.getStatus() != TransferStatus.AWAITING_APPROVAL) {
+            throw new BusinessException("Only a transfer awaiting second approval can be approved");
+        }
+        if (approver == null || approver.isBlank()) throw new BusinessException("An authenticated approving agent is required");
+        if (approver.equalsIgnoreCase(transfer.getClientId())) {
+            throw new BusinessException("The transfer requester cannot approve their own transfer");
+        }
+        transfer.setApprovedBy(approver);
+        transfer.setApprovedAt(LocalDateTime.now());
+        transfer.changeStatus(TransferStatus.VALIDATED, "High-value transfer approved by " + approver);
         return TransferResponse.from(transfer);
     }
 
@@ -278,5 +333,17 @@ public class TransferServiceImpl implements ITransferService {
             ref = "TRF-" + LocalDateTime.now().format(REF_FORMAT) + "-" + ThreadLocalRandom.current().nextInt(1000, 10000);
         } while (transferRepository.findByReference(ref).isPresent());
         return ref;
+    }
+
+    private Long resolveTargetAccountId(TransferRequest request) {
+        String accountNumber = request.targetAccountNumber();
+        if (accountNumber != null && !accountNumber.isBlank()) {
+            String normalized = accountNumber.replaceAll("\\s+", "").toUpperCase();
+            return bankAccount.findAccountByNumber(normalized)
+                    .map(AccountDto::id)
+                    .orElseThrow(() -> new BusinessException("Recipient account number was not found"));
+        }
+        if (request.targetAccountId() != null) return request.targetAccountId();
+        throw new BusinessException("Enter the recipient's bank account number");
     }
 }

@@ -47,22 +47,19 @@ public class NotificationController {
             @RequestParam(defaultValue = "false") boolean unreadOnly,
             @RequestParam(required = false) NotificationType type,
             @PageableDefault(size = 20) Pageable pageable) {
-        UUID userId = SecurityUtils.getCurrentUserId();
-        return ResponseEntity.ok(notificationService.getMyNotifications(userId, unreadOnly, type, pageable));
+        return ResponseEntity.ok(notificationService.getMyNotifications(SecurityUtils.getCurrentUserIds(), unreadOnly, type, pageable));
     }
 
     @GetMapping("/my/unread-count")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<Map<String, Long>> getMyUnreadCount() {
-        UUID userId = SecurityUtils.getCurrentUserId();
-        return ResponseEntity.ok(Map.of("unreadCount", notificationService.countUnread(userId)));
+        return ResponseEntity.ok(Map.of("unreadCount", notificationService.countUnread(SecurityUtils.getCurrentUserIds())));
     }
 
     @PatchMapping("/my/read-all")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<Map<String, Integer>> markAllAsRead() {
-        UUID userId = SecurityUtils.getCurrentUserId();
-        return ResponseEntity.ok(Map.of("updatedCount", notificationService.markAllAsRead(userId)));
+        return ResponseEntity.ok(Map.of("updatedCount", notificationService.markAllAsRead(SecurityUtils.getCurrentUserIds())));
     }
 
     @GetMapping
@@ -77,27 +74,27 @@ public class NotificationController {
     @GetMapping("/{id}")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<NotificationResponse> getNotification(@PathVariable UUID id) {
-        return ResponseEntity.ok(notificationService.getNotification(id, SecurityUtils.getCurrentUserId(),
+        return ResponseEntity.ok(notificationService.getNotification(id, SecurityUtils.getCurrentUserIds(),
                 SecurityUtils.isBankAgent()));
     }
 
     @GetMapping("/{id}/deliveries")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<List<NotificationDeliveryResponse>> getDeliveries(@PathVariable UUID id) {
-        return ResponseEntity.ok(notificationService.getDeliveries(id, SecurityUtils.getCurrentUserId(),
+        return ResponseEntity.ok(notificationService.getDeliveries(id, SecurityUtils.getCurrentUserIds(),
                 SecurityUtils.isBankAgent()));
     }
 
     @PatchMapping("/{id}/read")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<NotificationResponse> markAsRead(@PathVariable UUID id) {
-        return ResponseEntity.ok(notificationService.markAsRead(id, SecurityUtils.getCurrentUserId()));
+        return ResponseEntity.ok(notificationService.markAsRead(id, SecurityUtils.getCurrentUserIds()));
     }
 
     @PatchMapping("/{id}/unread")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<NotificationResponse> markAsUnread(@PathVariable UUID id) {
-        return ResponseEntity.ok(notificationService.markAsUnread(id, SecurityUtils.getCurrentUserId()));
+        return ResponseEntity.ok(notificationService.markAsUnread(id, SecurityUtils.getCurrentUserIds()));
     }
 
     @PutMapping("/{id}")
@@ -110,7 +107,7 @@ public class NotificationController {
     @DeleteMapping("/{id}")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<Void> deleteNotification(@PathVariable UUID id) {
-        notificationService.deleteNotification(id, SecurityUtils.getCurrentUserId(), SecurityUtils.isAdministrator());
+        notificationService.deleteNotification(id, SecurityUtils.getCurrentUserIds(), SecurityUtils.isAdministrator());
         return ResponseEntity.noContent().build();
     }
 }

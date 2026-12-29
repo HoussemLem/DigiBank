@@ -10,6 +10,8 @@ public interface ITransferService {
     // ----- CRUD -----
     TransferResponse create(TransferRequest request);
 
+    TransferResponse create(TransferRequest request, String idempotencyKey);
+
     List<TransferResponse> findAll(String clientId, TransferStatus status, Long accountId);
 
     TransferResponse findById(Long id);
@@ -24,6 +26,8 @@ public interface ITransferService {
     TransferResponse validate(Long id);
 
     TransferResponse execute(Long id);
+
+    TransferResponse approveHighValue(Long id, String approver);
 
     TransferResponse cancel(Long id, String reason);
 

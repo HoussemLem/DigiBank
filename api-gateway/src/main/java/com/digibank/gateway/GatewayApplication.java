@@ -36,7 +36,7 @@ public class GatewayApplication {
                         .path("/api/loans/**")
                         .uri("lb://loan-credit-service"))
                 .route("notification-alert-service", r -> r
-                        .path("/api/notifications/**")
+                        .path("/api/notifications/**", "/api/alerts/**")
                         .uri("lb://notification-alert-service"))
                 .route("ai-assistant-service", r -> r
                         .path("/api/assistant/**")

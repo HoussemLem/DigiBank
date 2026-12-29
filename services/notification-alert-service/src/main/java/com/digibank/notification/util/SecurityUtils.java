@@ -1,6 +1,7 @@
 package com.digibank.notification.util;
 
 import com.digibank.notification.exception.UnauthorizedOperationException;
+import com.digibank.notification.kafka.UserIdMapper;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -8,6 +9,8 @@ import org.springframework.security.oauth2.jwt.Jwt;
 
 import java.util.Collection;
 import java.util.UUID;
+import java.util.Set;
+import java.util.LinkedHashSet;
 
 public final class SecurityUtils {
 
@@ -57,6 +60,36 @@ public final class SecurityUtils {
             return fromName;
         }
         throw new UnauthorizedOperationException("The token does not carry a UUID user id (sub).");
+    }
+
+    /** Includes the UUID identity and stable legacy bank-account owner-id alias. */
+    public static Set<UUID> getCurrentUserIds() {
+        UUID subjectId = getCurrentUserId();
+        LinkedHashSet<UUID> ids = new LinkedHashSet<>();
+        ids.add(subjectId);
+        Authentication auth = getAuthentication();
+        if (auth != null && auth.getPrincipal() instanceof Jwt jwt) {
+            String bankUserId = bankUserId(jwt);
+            if (bankUserId != null) ids.add(UserIdMapper.toUuid(bankUserId));
+        }
+        return ids;
+    }
+
+    private static String bankUserId(Jwt jwt) {
+        Object claim = jwt.getClaim("userId");
+        if (claim instanceof Number number) return String.valueOf(number.longValue());
+        if (claim instanceof String value && !value.isBlank()) {
+            try { return String.valueOf(Long.parseLong(value)); } catch (NumberFormatException ignored) { }
+        }
+        String username = jwt.getClaimAsString("preferred_username");
+        if (username != null && username.matches(".*\\d+$")) {
+            String digits = username.replaceAll("\\D+", "");
+            if (!digits.isBlank()) return digits;
+        }
+        String subject = jwt.getSubject();
+        if (subject == null || subject.isBlank()) return null;
+        long hash = subject.hashCode();
+        return String.valueOf(hash == Long.MIN_VALUE ? 1L : Math.abs(hash));
     }
 
     public static boolean hasRole(String role) {

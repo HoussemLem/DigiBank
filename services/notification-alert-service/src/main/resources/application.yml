@@ -42,6 +42,8 @@ notification:
     topic:
       loan-approved: loan-approved
       notification-requests: notification-requests
+      anomaly-detected: anomaly-detected
+      payment-failed: payment-failed
   delivery:
     max-attempts: 3
     retry-base-delay-seconds: 30     # backoff: 30s, 60s, 120s...
@@ -53,6 +55,11 @@ notification:
     default-language: fr
   sender:
     failure-rate: 0.0                # 0.0 - 1.0, simulates provider outages to demo retries
+alerts:
+  sla:
+    open-minutes: ${ALERT_OPEN_SLA_MINUTES:15}
+    acknowledged-minutes: ${ALERT_ACK_SLA_MINUTES:60}
+    poll-delay-ms: ${ALERT_SLA_POLL_MS:60000}
 
 management:
   endpoints:

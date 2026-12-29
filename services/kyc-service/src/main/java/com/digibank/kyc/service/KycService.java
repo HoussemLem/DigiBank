@@ -145,6 +145,9 @@ public class KycService {
                 .uploadedAt(LocalDateTime.now())
                 .build();
 
+        // A re-upload of the same document type replaces the previous version instead of
+        // leaving several files that look equally current to the reviewer.
+        kycRequest.getDocuments().removeIf(existing -> existing.getType() == request.type());
         kycRequest.getDocuments().add(document);
         return KycMapper.toResponse(kycRequestRepository.save(kycRequest));
     }
@@ -164,9 +167,16 @@ public class KycService {
                             + kycRequest.getStatus());
         }
 
-        if (kycRequest.getDocuments() == null || kycRequest.getDocuments().isEmpty()) {
-            throw new InvalidKycStateException(
-                    "Impossible de soumettre la demande : au moins un document justificatif est requis");
+        boolean hasIdentityDocument = kycRequest.getDocuments() != null && kycRequest.getDocuments().stream()
+                .anyMatch(document -> document.getType() == com.digibank.kyc.model.DocumentType.CIN
+                        || document.getType() == com.digibank.kyc.model.DocumentType.PASSPORT);
+        boolean hasProofOfAddress = kycRequest.getDocuments() != null && kycRequest.getDocuments().stream()
+                .anyMatch(document -> document.getType() == com.digibank.kyc.model.DocumentType.PROOF_OF_ADDRESS);
+        if (!hasIdentityDocument || !hasProofOfAddress) {
+            List<String> missing = new ArrayList<>();
+            if (!hasIdentityDocument) missing.add("a national ID card or passport");
+            if (!hasProofOfAddress) missing.add("proof of address");
+            throw new InvalidKycStateException("KYC submission is missing: " + String.join(" and ", missing) + ".");
         }
 
         kycRequest.setStatus(KycStatus.UNDER_REVIEW);

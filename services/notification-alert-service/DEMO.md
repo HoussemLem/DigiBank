@@ -63,7 +63,7 @@ Postman / React (:3000)
                          │ notification-alert-service│─────►│ PostgreSQL        │
                          │ 8087 (rôles, métier)      │      │ notification_db   │
                          └─────────▲─────────────────┘      └───────────────────┘
-                                   │ Kafka : loan-approved, notification-requests
+                                   │ Kafka : loan-approved, notification-requests, payment-failed, anomaly-detected
                          (config au démarrage : Config Server 8888 → config-repo/)
 ```
 
@@ -121,6 +121,12 @@ Tous les appels passent par `http://localhost:8080`.
 | *Effective preferences* | 28 cases (7 types × 4 canaux), LOAN/SMS `explicit: true` |
 | *Update preference* / *Disable preference* | **200** |
 | *Delete preference (back to default)* | **204** |
+
+### Alert cases (agent / admin)
+
+Les alertes sont des dossiers de risque séparés des notifications client. Dans l'application, ouvrir **Alert review** (agent) ou **Banking alerts** (admin) : créer une alerte, modifier ses détails, l'accuser réception pour l'assigner à soi, la résoudre avec une note, la rouvrir ou la supprimer. L'API CRUD est `GET/POST /api/alerts`, `GET/PUT/DELETE /api/alerts/{id}`; les actions de suivi utilisent `PATCH /api/alerts/{id}/acknowledge`, `/resolve` et `/reopen`.
+
+Le service reçoit `payment-failed` depuis le service de paiement. Les paiements refusés créent un dossier automatiquement; un montant au-dessus de `HIGH_VALUE_PAYMENT_THRESHOLD` (5000 TND par défaut) est classé HIGH, sinon MEDIUM. Il écoute aussi `anomaly-detected` pour les signaux de risque publiés par un service qui les détecte. Les événements qui fournissent un `eventId` sont dédupliqués.
 
 ---
 

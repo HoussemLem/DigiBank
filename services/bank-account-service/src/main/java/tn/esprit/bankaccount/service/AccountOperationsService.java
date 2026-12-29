@@ -3,6 +3,8 @@ package tn.esprit.bankaccount.service;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 
@@ -22,6 +24,7 @@ import tn.esprit.bankaccount.entity.LedgerEntry;
 import tn.esprit.bankaccount.enums.AccountStatus;
 import tn.esprit.bankaccount.enums.EntryType;
 import tn.esprit.bankaccount.enums.ReservationStatus;
+import tn.esprit.bankaccount.enums.AccountType;
 import tn.esprit.bankaccount.exception.BusinessRuleException;
 import tn.esprit.bankaccount.exception.ResourceNotFoundException;
 import tn.esprit.bankaccount.repository.AccountStatusHistoryRepository;
@@ -48,6 +51,12 @@ public class AccountOperationsService {
 
     @Value("${app.reservation.default-ttl-minutes:15}")
     private int defaultTtlMinutes;
+
+    @Value("${app.account.daily-debit-limit:20000}")
+    private BigDecimal dailyDebitLimit;
+
+    @Value("${app.account.savings-minimum-balance:100}")
+    private BigDecimal savingsMinimumBalance;
 
     // ------------------------------------------------------------ debit / credit
 
@@ -77,6 +86,7 @@ public class AccountOperationsService {
         }
         checkCurrency(account, currency);
         if (type == EntryType.DEBIT) {
+            enforceDebitRules(account, amount);
             account.debit(amount);
         } else {
             account.credit(amount);
@@ -101,6 +111,7 @@ public class AccountOperationsService {
             return ReservationResponse.from(r);
         }
         checkCurrency(account, currency);
+        enforceDebitRules(account, amount);
         account.reserveFunds(amount);
         int ttl = ttlMinutes != null ? ttlMinutes : defaultTtlMinutes;
         Instant expiresAt = Instant.now().plus(Duration.ofMinutes(ttl));
@@ -251,6 +262,25 @@ public class AccountOperationsService {
     private void checkCurrency(BankAccount account, String currency) {
         if (currency != null && !currency.equalsIgnoreCase(account.getCurrency())) {
             throw BusinessRuleException.conflict("Currency mismatch: account is in " + account.getCurrency());
+        }
+    }
+
+    private void enforceDebitRules(BankAccount account, BigDecimal amount) {
+        if (amount == null || amount.signum() <= 0) return; // aggregate validates the amount with the domain error
+        BigDecimal minimum = account.getType() == AccountType.SAVINGS
+                ? savingsMinimumBalance : BigDecimal.ZERO;
+        BigDecimal availableAfter = account.getAvailableBalance().subtract(amount);
+        if (availableAfter.compareTo(minimum) < 0) {
+            throw BusinessRuleException.conflict("This operation would bring the account below its minimum available balance of "
+                    + minimum + " " + account.getCurrency());
+        }
+        Instant startOfDay = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant();
+        BigDecimal completedToday = ledger.sumByAccountAndTypeSince(account.getId(), EntryType.DEBIT, startOfDay);
+        BigDecimal reserved = reservations.sumByAccountAndStatus(account.getId(), ReservationStatus.RESERVED);
+        BigDecimal projected = completedToday.add(reserved).add(amount);
+        if (projected.compareTo(dailyDebitLimit) > 0) {
+            throw BusinessRuleException.conflict("Daily account debit limit exceeded: " + projected + " / " + dailyDebitLimit
+                    + " " + account.getCurrency());
         }
     }
 

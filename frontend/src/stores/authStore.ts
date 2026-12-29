@@ -55,15 +55,28 @@ function userFromToken(token: string): User {
 }
 
 async function tokenRequest(body: URLSearchParams): Promise<KeycloakTokenResponse> {
-  const response = await fetch(`${KEYCLOAK_ISSUER}/protocol/openid-connect/token`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body,
-  });
-  const data = await response.json().catch(() => ({})) as KeycloakTokenResponse;
-  if (!response.ok) throw new Error(data.error_description || `Identity provider returned HTTP ${response.status}.`);
-  if (!data.access_token) throw new Error('Identity provider did not return an access token.');
-  return data;
+  try {
+    const response = await fetch(`${KEYCLOAK_ISSUER}/protocol/openid-connect/token`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body,
+    });
+    const data = await response.json().catch(() => ({})) as KeycloakTokenResponse;
+    if (!response.ok) {
+      const reason = data.error_description?.toLowerCase() ?? '';
+      if (reason.includes('invalid user credentials')) throw new Error('That identifier or password doesn’t match. Check your details and try again.');
+      throw new Error('We couldn’t sign you in right now. Check your details or try again shortly.');
+    }
+    if (!data.access_token) throw new Error('Sign-in couldn’t be completed. Please try again.');
+    return data;
+  } catch (error) {
+    if (error instanceof Error && (
+      error.message.startsWith('That identifier')
+      || error.message.startsWith('We couldn’t sign you in')
+      || error.message.startsWith('Sign-in couldn’t')
+    )) throw error;
+    throw new Error('We’re having trouble reaching sign-in right now. Please try again shortly.');
+  }
 }
 
 let refreshInFlight: Promise<string> | null = null;

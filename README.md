@@ -44,6 +44,12 @@ mvn -pl services/user-service spring-boot:run
 
 Check Eureka at http://localhost:8761 – every started service must appear.
 
+## AI chat assistant
+
+The client chat uses Spring AI with Gemini. Set `GEMINI_API_KEY` in the environment of the
+`ai-assistant-service` process before starting it. The default model is `gemini-3.8-flash`; override it
+with `GEMINI_MODEL` if needed. Keep the key out of source control and frontend code.
+
 ## Test the chain: Keycloak -> gateway -> service
 
 ```bash
@@ -54,7 +60,10 @@ TOKEN=$(curl -s -X POST http://localhost:8180/realms/digibank/protocol/openid-co
 curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/users/ping
 ```
 
-Demo users (password = username): `client1` (CLIENT), `agent1` (BANK_AGENT), `admin1` (ADMINISTRATOR).
+Demo users: `client1` / `client1` (CLIENT), `agent1` / `agent1` (BANK_AGENT),
+`admin1` / `admin1` (ADMINISTRATOR), `client2` / `Client2@Demo26` (CLIENT),
+`agent2` / `Agent2@Demo26` (BANK_AGENT), `admin2` / `Admin2@Demo26` (ADMINISTRATOR).
+Sign in with either the username or email address as the identifier.
 The `/ping` controller in each service is temporary: delete it when you add real endpoints.
 
 ## Team conventions

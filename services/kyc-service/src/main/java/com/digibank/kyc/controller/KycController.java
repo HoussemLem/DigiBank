@@ -15,6 +15,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -44,6 +45,7 @@ import java.util.List;
  * Contrôleur REST exposant les endpoints de vérification d'identité KYC.
  */
 @RestController
+@Slf4j
 @RequestMapping("/api/kyc")
 @RequiredArgsConstructor
 @Tag(name = "KYC & Verification", description = "Gestion des demandes de vérification d'identité des clients")
@@ -155,10 +157,20 @@ public class KycController {
             @RequestPart("file") MultipartFile file,
             Authentication authentication) throws java.io.IOException {
         assertOwnRequest(id, authentication);
+        String previousPath = kycService.findById(id).documents().stream()
+                .filter(document -> document.type() == type)
+                .map(com.digibank.kyc.dto.KycDocumentResponse::storagePath)
+                .filter(path -> path != null && !path.isBlank())
+                .findFirst().orElse(null);
         KycDocumentStorageService.StoredDocument stored = documentStorage.store(id, file);
         try {
             KycDocumentRequest document = new KycDocumentRequest(type, stored.fileName(), stored.storagePath());
-            return ResponseEntity.status(HttpStatus.CREATED).body(kycService.addDocument(id, document));
+            KycResponse response = kycService.addDocument(id, document);
+            if (previousPath != null && !previousPath.equals(stored.storagePath())) {
+                try { documentStorage.delete(previousPath); }
+                catch (java.io.IOException cleanupError) { log.warn("Could not remove replaced KYC document {}: {}", previousPath, cleanupError.getMessage()); }
+            }
+            return ResponseEntity.status(HttpStatus.CREATED).body(response);
         } catch (RuntimeException error) {
             try {
                 documentStorage.delete(stored.storagePath());

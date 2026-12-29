@@ -46,6 +46,7 @@ loan:
     max-active-loans: 2
     kyc-check-enabled: true
     account-check-enabled: true
+    max-payment-to-income-ratio: ${LOAN_MAX_PAYMENT_TO_INCOME_RATIO:0.40}
   kyc:
     fallback:
       verified: true

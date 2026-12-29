@@ -40,6 +40,9 @@ public class EligibilityService {
     @Value("${loan.eligibility.account-check-enabled:true}")
     private boolean accountCheckEnabled = true;
 
+    @Value("${loan.eligibility.max-payment-to-income-ratio:0.40}")
+    private BigDecimal maxPaymentToIncomeRatio = new BigDecimal("0.40");
+
     @Autowired(required = false)
     private BankAccountClient bankAccountClient;
 
@@ -55,6 +58,12 @@ public class EligibilityService {
 
     public EligibilityResult checkEligibility(LoanProduct product, BigDecimal requestedAmount,
                                              int durationMonths, Long applicantId, Long accountId) {
+        return checkEligibility(product, requestedAmount, durationMonths, applicantId, accountId, null);
+    }
+
+    public EligibilityResult checkEligibility(LoanProduct product, BigDecimal requestedAmount,
+                                              int durationMonths, Long applicantId, Long accountId,
+                                              BigDecimal declaredMonthlyIncome) {
         // 1. Check Product Active
         if (!product.isActive()) {
             return EligibilityResult.ineligible(
@@ -165,6 +174,19 @@ public class EligibilityService {
         // Calculation of monthly payment
         BigDecimal monthlyPayment = amortizationService.calculateMonthlyPayment(
                 requestedAmount, product.getInterestRate(), durationMonths);
+
+        if (declaredMonthlyIncome != null && declaredMonthlyIncome.signum() > 0
+                && monthlyPayment.compareTo(declaredMonthlyIncome.multiply(maxPaymentToIncomeRatio)) > 0) {
+            BigDecimal ratio = monthlyPayment.divide(declaredMonthlyIncome, 4, java.math.RoundingMode.HALF_UP)
+                    .multiply(new BigDecimal("100"));
+            return EligibilityResult.ineligible(
+                    "PAYMENT_TO_INCOME_RATIO_EXCEEDED",
+                    String.format("Estimated monthly payment uses %s%% of declared monthly income; the configured limit is %s%%.",
+                            ratio.stripTrailingZeros().toPlainString(),
+                            maxPaymentToIncomeRatio.multiply(new BigDecimal("100")).stripTrailingZeros().toPlainString()),
+                    true
+            );
+        }
 
         return EligibilityResult.eligible(monthlyPayment);
     }

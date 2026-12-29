@@ -32,28 +32,23 @@ api.interceptors.response.use(
       ? responseBody.message
       : typeof responseBody?.error === 'string'
         ? responseBody.error
+        : typeof (responseBody as Record<string, unknown> | undefined)?.detail === 'string'
+          ? String((responseBody as Record<string, unknown> | undefined)?.detail)
         : responseBody && typeof responseBody === 'object'
           ? Object.entries(responseBody).map(([field, detail]) => `${field}: ${String(detail)}`).join(' · ')
           : undefined;
-    const isClient = useAuthStore.getState().user?.roles.includes('CLIENT') ?? false;
     let message: string;
 
     if (error.response) {
-      if (isClient && status >= 500) message = status === 503 && serverMessage
-        ? `A banking service is temporarily unavailable. ${serverMessage}`
-        : 'We can’t complete this right now. Please try again shortly.';
-      else if (isClient && status === 403) message = serverMessage || 'You don’t have access to this service. Contact your bank if you think this is a mistake.';
-      else if (isClient && status === 404) message = 'We couldn’t find that information. Please refresh and try again.';
-      else if (isClient && status >= 400) message = `Please check the details and try again.${serverMessage ? ` ${serverMessage}` : ''}`;
-      else message = `${method} ${requestUrl} failed with HTTP ${status}${serverMessage ? `: ${serverMessage}` : ''}`;
+      message = friendlyResponseMessage(status, serverMessage);
     } else if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT') {
-      message = isClient ? 'This is taking longer than expected. Please try again.' : `Request timed out: ${method} ${requestUrl}. Check that the API is responding.`;
+      message = 'This is taking longer than expected. Please try again.';
     } else if (error.request) {
-      message = isClient ? 'We’re having trouble reaching your banking information. Please try again shortly.' : `No response from API: ${method} ${requestUrl}. Check that the backend gateway is running at ${API_BASE}. If it is running, check the browser console for a CORS error. (${error.code ?? error.message})`;
+      message = 'We’re having trouble reaching the bank right now. Please try again shortly.';
     } else {
-      message = isClient ? 'We couldn’t complete that request. Please try again.' : `Could not send ${method} ${requestUrl}: ${error.message}`;
+      message = 'We couldn’t complete that action. Please try again.';
     }
-    if (isClient) console.error('DigiBank request failed', { method, requestUrl, status, code: error.code, serverMessage });
+    console.error('DigiBank request failed', { method, requestUrl, status, code: error.code, serverMessage });
     const apiError = Object.assign(new Error(message), {
       status,
       errors: error.response?.data?.errors,
@@ -72,7 +67,7 @@ api.interceptors.response.use(
           toast.error('Your sign-in expired. Please sign in again.');
         }
       } else {
-        toast.error(isClient ? 'Your sign-in needs to be renewed. Please sign in again.' : `Access denied: ${method} ${requestUrl} returned HTTP 401.`);
+        toast.error('Your sign-in needs to be renewed. Please sign in again.');
       }
       if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
         window.location.href = '/login';
@@ -82,6 +77,30 @@ api.interceptors.response.use(
     return Promise.reject(apiError);
   },
 );
+
+function friendlyResponseMessage(status: number, serverMessage?: string): string {
+  const detail = serverMessage?.trim() ?? '';
+  if (status === 400 || status === 422) {
+    return 'Some information needs attention. Review the form and try again.';
+  }
+  if (status === 401) return 'Your sign-in has expired. Please sign in again.';
+  if (status === 403) return 'You don’t have permission to do that. Contact your bank if you need access.';
+  if (status === 404) return 'We couldn’t find that information. Refresh the page and try again.';
+  if (status === 409) {
+    const minimumBalance = detail.match(/below its minimum available balance of\s*([\d,.]+)\s*([A-Z]{3})/i);
+    if (minimumBalance) {
+      return `This debit would take the account below its required minimum balance of ${minimumBalance[1]} ${minimumBalance[2].toUpperCase()}. Enter a smaller amount and try again.`;
+    }
+    const dailyLimit = detail.match(/daily (?:account )?debit limit exceeded:\s*[\d,.]+\s*\/\s*([\d,.]+)\s*([A-Z]{3})?/i);
+    if (dailyLimit) {
+      return `This debit would exceed the daily limit of ${dailyLimit[1]}${dailyLimit[2] ? ` ${dailyLimit[2].toUpperCase()}` : ''}. Try a smaller amount.`;
+    }
+    return 'This action can’t be completed in the current account or request state. Refresh and try again.';
+  }
+  if (status === 503) return 'A banking service is temporarily unavailable. Please try again shortly.';
+  if (status >= 500) return 'We couldn’t complete this right now. Please try again shortly.';
+  return 'We couldn’t complete that action. Please try again.';
+}
 
 export { api };
 export type { ApiError };

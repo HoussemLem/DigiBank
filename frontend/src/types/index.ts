@@ -96,7 +96,7 @@ export interface Transfer {
   currency: string;
   description?: string;
   type: 'INTERNAL_TRANSFER' | 'EXTERNAL_TRANSFER';
-  status: 'PENDING' | 'VALIDATED' | 'COMPLETED' | 'FAILED' | 'CANCELLED';
+  status: 'PENDING' | 'AWAITING_APPROVAL' | 'VALIDATED' | 'REJECTED' | 'COMPLETED' | 'FAILED' | 'CANCELLED';
   createdAt: string;
   completedAt?: string;
 }
@@ -111,16 +111,16 @@ export interface TransferHistory {
 
 export interface TransferValidation {
   id: number;
-  validationType?: string;
-  status?: string;
-  message?: string;
-  passed?: boolean;
-  createdAt?: string;
+  checkType: string;
+  passed: boolean;
+  reason?: string;
+  validatedAt?: string;
 }
 
 export interface TransferRequest {
   sourceAccountId: number;
-  targetAccountId: number;
+  targetAccountId?: number;
+  targetAccountNumber?: string;
   clientId: string;
   amount: number;
   currency: string;
@@ -202,10 +202,11 @@ export interface LoanApplication {
   applicantId: number;
   accountId: number;
   requestedAmount: number;
+  declaredMonthlyIncome?: number;
   durationMonths: number;
   purpose: string;
   monthlyPayment?: number;
-  status: 'PENDING' | 'UNDER_REVIEW' | 'APPROVED' | 'REJECTED' | 'DISBURSED' | 'CANCELLED';
+  status: 'SUBMITTED' | 'INELIGIBLE' | 'UNDER_REVIEW' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN';
   submittedAt: string;
   decidedAt?: string;
 }
@@ -269,6 +270,18 @@ export interface AssistantInsightResponse {
   insights: Array<{ title: string; detail: string; tone: 'positive' | 'info' | 'attention' }>;
 }
 
+export interface AssistantChatTurn { role: 'user' | 'assistant'; content: string }
+export interface AssistantChatContext {
+  availableBalance: number | null;
+  accountCount: number | null;
+  activeAccountCount: number | null;
+  openLoanApplications: number | null;
+  unreadNotifications: number | null;
+  currency: string;
+  last30DayDebits: number | null;
+  last30DayCredits: number | null;
+}
+
 export interface NotificationPreference {
   id?: string;
   notificationType: string;
@@ -282,6 +295,7 @@ export interface SubmitLoanApplicationRequest {
   productId: number;
   accountId: number;
   requestedAmount: number;
+  monthlyIncome: number;
   durationMonths: number;
   purpose: string;
 }

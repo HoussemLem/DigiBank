@@ -40,6 +40,9 @@ app:
   reservation:
     default-ttl-minutes: 30
     expiry-check-ms: 60000
+  account:
+    daily-debit-limit: ${ACCOUNT_DAILY_DEBIT_LIMIT:20000}
+    savings-minimum-balance: ${SAVINGS_MINIMUM_BALANCE:100}
   kafka:
     topics:
       account-opened: account-opened

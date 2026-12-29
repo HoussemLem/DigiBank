@@ -90,6 +90,60 @@
       "realmRoles": [
         "ADMINISTRATOR"
       ]
+    },
+    {
+      "username": "client2",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "client2@digibank.tn",
+      "firstName": "Client2",
+      "lastName": "Demo",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Client2@Demo26",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "CLIENT"
+      ]
+    },
+    {
+      "username": "agent2",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "agent2@digibank.tn",
+      "firstName": "Agent2",
+      "lastName": "Demo",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Agent2@Demo26",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "BANK_AGENT"
+      ]
+    },
+    {
+      "username": "admin2",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "admin2@digibank.tn",
+      "firstName": "Admin2",
+      "lastName": "Demo",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Admin2@Demo26",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "ADMINISTRATOR"
+      ]
     }
   ]
 }

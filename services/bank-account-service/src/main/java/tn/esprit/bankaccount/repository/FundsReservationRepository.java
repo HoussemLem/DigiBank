@@ -3,6 +3,7 @@ package tn.esprit.bankaccount.repository;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.math.BigDecimal;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -16,6 +17,9 @@ import tn.esprit.bankaccount.entity.FundsReservation;
 import tn.esprit.bankaccount.enums.ReservationStatus;
 
 public interface FundsReservationRepository extends JpaRepository<FundsReservation, Long> {
+
+    @Query("select coalesce(sum(r.amount), 0) from FundsReservation r where r.account.id = :accountId and r.status = :status")
+    BigDecimal sumByAccountAndStatus(@Param("accountId") Long accountId, @Param("status") ReservationStatus status);
 
     Optional<FundsReservation> findByReference(String reference);
 

@@ -23,8 +23,9 @@ public class TransferController {
 
     /** Create a transfer (status PENDING). */
     @PostMapping
-    public ResponseEntity<TransferResponse> create(@Valid @RequestBody TransferRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(transferService.create(request));
+    public ResponseEntity<TransferResponse> create(@Valid @RequestBody TransferRequest request,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(transferService.create(request, idempotencyKey));
     }
 
     /** List transfers, optional filters: ?clientId=  ?status=  ?accountId= */
@@ -71,6 +72,12 @@ public class TransferController {
     @PostMapping("/{id}/execute")
     public TransferResponse execute(@PathVariable Long id) {
         return transferService.execute(id);
+    }
+
+    @PostMapping("/{id}/approve")
+    @PreAuthorize("hasRole('BANK_AGENT') or hasRole('ADMINISTRATOR')")
+    public TransferResponse approveHighValue(@PathVariable Long id, org.springframework.security.core.Authentication auth) {
+        return transferService.approveHighValue(id, auth.getName());
     }
 
     /** Cancel: PENDING / VALIDATED -> CANCELLED. */

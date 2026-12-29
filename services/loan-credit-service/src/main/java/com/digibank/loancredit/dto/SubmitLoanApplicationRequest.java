@@ -15,6 +15,10 @@ public class SubmitLoanApplicationRequest {
     @DecimalMin(value = "1.0", message = "Requested amount must be at least 1")
     private BigDecimal requestedAmount;
 
+    @NotNull(message = "Monthly income is required")
+    @DecimalMin(value = "1.0", message = "Monthly income must be at least 1")
+    private BigDecimal monthlyIncome;
+
     @Min(value = 1, message = "Duration must be at least 1 month")
     private int durationMonths;
 
@@ -57,6 +61,9 @@ public class SubmitLoanApplicationRequest {
     public void setRequestedAmount(BigDecimal requestedAmount) {
         this.requestedAmount = requestedAmount;
     }
+
+    public BigDecimal getMonthlyIncome() { return monthlyIncome; }
+    public void setMonthlyIncome(BigDecimal monthlyIncome) { this.monthlyIncome = monthlyIncome; }
 
     public int getDurationMonths() {
         return durationMonths;

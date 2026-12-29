@@ -17,6 +17,7 @@ public class LoanApplicationResponse {
     private Long accountId;
     private Long previousApplicationId;
     private BigDecimal requestedAmount;
+    private BigDecimal declaredMonthlyIncome;
     private int durationMonths;
     private String purpose;
     private BigDecimal monthlyPayment;
@@ -34,6 +35,7 @@ public class LoanApplicationResponse {
         this.accountId = application.getAccountId();
         this.previousApplicationId = application.getPreviousApplicationId();
         this.requestedAmount = application.getRequestedAmount();
+        this.declaredMonthlyIncome = application.getDeclaredMonthlyIncome();
         this.durationMonths = application.getDurationMonths();
         this.purpose = application.getPurpose();
         this.monthlyPayment = application.getMonthlyPayment();
@@ -118,6 +120,9 @@ public class LoanApplicationResponse {
     public void setRequestedAmount(BigDecimal requestedAmount) {
         this.requestedAmount = requestedAmount;
     }
+
+    public BigDecimal getDeclaredMonthlyIncome() { return declaredMonthlyIncome; }
+    public void setDeclaredMonthlyIncome(BigDecimal declaredMonthlyIncome) { this.declaredMonthlyIncome = declaredMonthlyIncome; }
 
     public int getDurationMonths() {
         return durationMonths;

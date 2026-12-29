@@ -14,6 +14,7 @@ import java.util.Optional;
 public interface TransferRepository extends JpaRepository<Transfer, Long> {
 
     Optional<Transfer> findByReference(String reference);
+    Optional<Transfer> findByIdempotencyKey(String idempotencyKey);
 
     List<Transfer> findByClientIdOrderByCreatedAtDesc(String clientId);
 

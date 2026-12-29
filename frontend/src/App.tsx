@@ -3,6 +3,8 @@ import { useAuth } from '@/hooks/useAuth';
 import { ClientSiteLayout, DashboardLayout, AuthLayout } from '@/components/layout';
 import Login from '@/pages/Login';
 import Dashboard from '@/pages/Dashboard';
+import AssistantChat from '@/pages/AssistantChat';
+import AlertDesk from '@/pages/AlertDesk';
 import { ClientAccounts, ClientCards, ClientKyc, ClientLoans, ClientNotifications, ClientProfile, ClientTransfers } from '@/pages/ClientPages';
 import { AgentHome, AgentKycQueue, AgentLoanDesk, AgentOperations, AgentNotifications } from '@/pages/Staff';
 import { AdminHome, AdminLoanProducts, AdminCardTypes, AdminNotificationOps, AdminNotificationTemplates, AdminLoanOperations, AdminRecords } from '@/pages/Admin';
@@ -56,6 +58,7 @@ export default function App() {
       <Route element={<SessionGate roles={['CLIENT']} />}>
         <Route element={<ClientSiteLayout />}>
           <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/assistant" element={<AssistantChat />} />
           <Route path="/accounts" element={<ClientAccounts />} />
           <Route path="/transfers" element={<ClientTransfers />} />
           <Route path="/cards" element={<ClientCards />} />
@@ -72,6 +75,7 @@ export default function App() {
           <Route path="/team/loans" element={<AgentLoanDesk />} />
           <Route path="/team/accounts" element={<AgentOperations />} />
           <Route path="/team/notifications" element={<AgentNotifications />} />
+          <Route path="/team/alerts" element={<AlertDesk />} />
         </Route>
       </Route>
 
@@ -81,6 +85,7 @@ export default function App() {
           <Route path="/admin/loan-products" element={<AdminLoanProducts />} />
           <Route path="/admin/card-types" element={<AdminCardTypes />} />
           <Route path="/admin/notifications" element={<AdminNotificationOps />} />
+          <Route path="/admin/alerts" element={<AlertDesk />} />
           <Route path="/admin/notification-templates" element={<AdminNotificationTemplates />} />
           <Route path="/admin/loan-operations" element={<AdminLoanOperations />} />
           <Route path="/admin/records" element={<AdminRecords />} />

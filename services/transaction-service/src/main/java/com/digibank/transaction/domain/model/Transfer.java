@@ -33,11 +33,23 @@ public class Transfer {
     @Column(nullable = false, unique = true, length = 40)
     private String reference;
 
+    @Column(name = "idempotency_key", unique = true, length = 120)
+    private String idempotencyKey;
+
+    @Column(name = "approved_by", length = 100)
+    private String approvedBy;
+
+    @Column(name = "approved_at")
+    private LocalDateTime approvedAt;
+
     @Column(nullable = false)
     private Long sourceAccountId;   // -> Bank Account service
 
     @Column(nullable = false)
     private Long targetAccountId;   // -> Bank Account service
+
+    @Column(name = "recipient_user_id")
+    private Long recipientUserId;
 
     @Column(nullable = false, length = 64)
     private String clientId;        // -> Customer service (Keycloak id)
