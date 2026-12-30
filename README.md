@@ -1,85 +1,150 @@
-# DigiBank – Digital Banking Platform (microservices)
+# DigiBank
 
-Spring Boot 4.0.9 · Spring Cloud 2025.1.4 · Java 21 · Maven multi-module
+DigiBank is a digital banking demo built as a Spring Boot microservice project. Clients can manage accounts, transfers, cards, loans, identity verification, and notifications. Bank agents and administrators have separate workspaces for review and operations.
 
-## Structure
+## Stack
 
+- Java 17, Spring Boot 4, Spring Cloud Gateway, Eureka, and Config Server
+- Keycloak for sign-in and role-based access
+- MySQL, PostgreSQL, and MongoDB, with a separate database for each business service
+- OpenFeign for service-to-service calls and Kafka for events
+- React, TypeScript, and Vite for the web application
+- Spring AI with Gemini for the optional banking assistant
+
+## Services
+
+| Service | Port | Database | Main purpose |
+| --- | ---: | --- | --- |
+| Discovery Server | 8761 | — | Eureka service registry |
+| Config Server | 8888 | — | Shared configuration from `config-repo` |
+| API Gateway | 8080 | — | Authenticated entry point and OpenAPI catalog |
+| User Service | 8081 | MySQL `user_db` | User profiles and status |
+| KYC Service | 8082 | MongoDB `kyc_db` | Identity requests and documents |
+| Bank Account Service | 8083 | PostgreSQL `bank_db` | Accounts, ledger, limits, and reservations |
+| Transaction Service | 8084 | PostgreSQL `transaction_db` | Transfer validation and execution |
+| Card and Payment Service | 8085 | MySQL `card_db` | Cards, card catalogue, and payments |
+| Loan and Credit Service | 8086 | PostgreSQL `loan_db` | Products, applications, eligibility, and repayment |
+| Notification and Alert Service | 8087 | PostgreSQL `notification_db` | In-app notifications, delivery tracking, and risk alerts |
+| AI Assistant Service | 8088 | MongoDB `ai_db` | Banking help chat and read-only account tools |
+
+The browser uses the Gateway for application APIs. The frontend talks to Keycloak directly for sign-in. Services call one another by Eureka service name; they do not share databases.
+
+## Run the whole project with Docker Compose
+
+Requirements: Docker Desktop with Compose, and enough memory for the databases and Java services.
+
+1. From the repository root, create a local `.env` file if you want to set the Gemini key or replace the demo database passwords. The key is optional for the rest of the banking app:
+
+   ```dotenv
+   GEMINI_API_KEY=
+   # GEMINI_MODEL=gemini-3.8-flash
+   ```
+
+2. Build and start the stack:
+
+   ```powershell
+   docker compose up --build -d
+   ```
+
+   The first build takes longer because each Spring service is packaged in a container. Compose waits for the databases, Eureka, Config Server, and service health checks before it starts dependent services.
+
+3. Check startup:
+
+   ```powershell
+   docker compose ps
+   ```
+
+   Open the frontend at [http://localhost:5173](http://localhost:5173), the Gateway at [http://localhost:8080](http://localhost:8080), Eureka at [http://localhost:8761](http://localhost:8761), and Keycloak at [http://localhost:8180](http://localhost:8180).
+
+4. Stop the stack without deleting stored data:
+
+   ```powershell
+   docker compose down
+   ```
+
+   To remove the local database and Keycloak data too, run `docker compose down -v`.
+
+The Compose file publishes the frontend, Gateway, Eureka, Keycloak, and database ports. Business services stay on the Compose network and are reached through the Gateway. Their health endpoints remain available to Compose for startup checks.
+
+## Demo accounts
+
+Use the identifier and password below on the sign-in page. These are local demonstration accounts, not production credentials.
+
+| Role | Identifier | Password |
+| --- | --- | --- |
+| Client | `client1` | `client1` |
+| Client | `client2` | `Client2@Demo26` |
+| Bank agent | `agent1` | `agent1` |
+| Bank agent | `agent2` | `Agent2@Demo26` |
+| Administrator | `admin1` | `admin1` |
+| Administrator | `admin2` | `Admin2@Demo26` |
+
+Keycloak administration is at [http://localhost:8180](http://localhost:8180), with the local bootstrap account `admin` / `admin`. The imported realm is `digibank`; its source file is `infra/keycloak/digibank-realm.json`.
+
+## API and security checks
+
+The Swagger UI is aggregated at [http://localhost:8080/swagger-ui.html](http://localhost:8080/swagger-ui.html). Choose a service from the list, use **Authorize**, and paste a Keycloak access token to try its protected endpoints. OpenAPI JSON is available through the Gateway at `/v3/api-docs/{service-name}`, for example:
+
+```text
+http://localhost:8080/v3/api-docs/transaction-service
 ```
-digibank/
-├── pom.xml                  parent (versions, modules)
-├── docker-compose.yml       MySQL, PostgreSQL, MongoDB, Kafka, Keycloak
-├── infra/                   DB init scripts + Keycloak realm (roles + demo users)
-├── config-repo/             configuration served by the Config Server
-├── discovery-server/        Eureka                      :8761
-├── config-server/           Spring Cloud Config         :8888
-├── api-gateway/             Spring Cloud Gateway        :8080
-└── services/
-    ├── user-service                  :8081  MySQL
-    ├── kyc-service                   :8082  MongoDB
-    ├── bank-account-service          :8083  PostgreSQL
-    ├── transaction-service           :8084  PostgreSQL   (Feign -> bank-account)
-    ├── card-payment-service          :8085  MySQL        (Feign -> bank-account)
-    ├── loan-credit-service           :8086  PostgreSQL   (Feign -> kyc)
-    ├── financial-management-service  :8087  PostgreSQL
-    └── ai-assistant-service          :8088  MongoDB
+
+To show that an API requires a token, call one of its protected routes without the `Authorization` header and confirm the response is `401`:
+
+```powershell
+curl.exe -i http://localhost:8080/api/accounts
 ```
 
-Keycloak: http://localhost:8180 (admin / admin), realm `digibank`.
+To show role enforcement, sign in as a client and call an administrator-only endpoint such as `GET /api/card-types`; the expected response is `403`. Repeat with an administrator token to show that the role is accepted. The Gateway validates the JWT, while each service enforces access to its own operations.
 
-## Prerequisites
-JDK 21, Maven 3.9+, Docker Desktop.
+## Suggested demonstration
 
-## Start (in this order)
+1. Sign in as `client1`, submit an identity request, and upload the required documents.
+2. Sign out and sign in as `agent1`. Review the request and approve it. KYC publishes a Kafka event; the account service consumes it and creates an account when the user has none.
+3. Sign in as a client, create a transfer to the other client's account number, and run the transfer checks. A higher-value transfer needs an agent's second approval before execution.
+4. Confirm the sender's balance went down and the recipient's balance went up. The recipient should see a **Money received** notification in the inbox after the credit succeeds.
+5. In the Eureka page, show registered services. Stop one business service with `docker compose stop transaction-service`, show that its route cannot complete the operation, then restore it with `docker compose start transaction-service`.
 
-```bash
-# 1. infrastructure
-docker compose up -d
+The sequence diagrams and a short presentation outline are in `docs/diagrams` and `docs/presentation-outline.md`. The Postman collections are in `docs/postman`.
 
-# 2. discovery, then config, then gateway, then your service(s)
-mvn -pl discovery-server spring-boot:run
-mvn -pl config-server    spring-boot:run     # run from the repo root or the module folder
-mvn -pl api-gateway      spring-boot:run
-mvn -pl services/user-service spring-boot:run
+## Run services from the IDE instead
+
+Compose can still be used for infrastructure only if you prefer starting Spring services in IntelliJ:
+
+```powershell
+docker compose up -d mysql postgres mongo kafka keycloak
 ```
 
-Check Eureka at http://localhost:8761 – every started service must appear.
+Start `DiscoveryServerApplication`, `ConfigServerApplication`, the business services, then `GatewayApplication`. Keep the default local URLs in each service's `application.yml`; they point to `localhost` ports. The frontend can run separately with:
 
-## AI chat assistant
-
-The client chat uses Spring AI with Gemini. Set `GEMINI_API_KEY` in the environment of the
-`ai-assistant-service` process before starting it. The default model is `gemini-3.8-flash`; override it
-with `GEMINI_MODEL` if needed. Keep the key out of source control and frontend code.
-
-## Test the chain: Keycloak -> gateway -> service
-
-```bash
-TOKEN=$(curl -s -X POST http://localhost:8180/realms/digibank/protocol/openid-connect/token \
-  -d client_id=digibank-frontend -d grant_type=password \
-  -d username=client1 -d password=client1 | jq -r .access_token)
-
-curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/users/ping
+```powershell
+cd frontend
+npm ci
+npm run dev
 ```
 
-Demo users: `client1` / `client1` (CLIENT), `agent1` / `agent1` (BANK_AGENT),
-`admin1` / `admin1` (ADMINISTRATOR), `client2` / `Client2@Demo26` (CLIENT),
-`agent2` / `Agent2@Demo26` (BANK_AGENT), `admin2` / `Admin2@Demo26` (ADMINISTRATOR).
-Sign in with either the username or email address as the identifier.
-The `/ping` controller in each service is temporary: delete it when you add real endpoints.
+Set `GEMINI_API_KEY` in the AI Assistant run configuration to enable Gemini responses. Keep the key out of Git and the frontend.
 
-## Team conventions
-- One module = one bounded context = one database. **Never** read another service's database.
-- Other services are referenced **by ID only** (`userId`, `accountId`...). Use Feign for the few
-  synchronous calls, Kafka events for everything else.
-- Package layout inside a service: `api` (controllers + DTOs) · `application` (use cases) ·
-  `domain` (entities, rules) · `infrastructure` (repositories, Kafka, Feign).
-- Entities are never returned by controllers: use DTOs.
-- Secure endpoints with `@PreAuthorize("hasRole('ADMINISTRATOR')")` etc.
-- Every service must provide full CRUD + the advanced business functions listed in
-  `docs/METIER_AVANCE.md`.
-- Branches: `main` (stable) · `develop` · `feature/<service>-<topic>`. Pull request + one review.
+## Project notes
 
-## Known points to verify on first run
-- Spring Boot 4 / Spring Cloud 2025.1 are recent: if Maven cannot resolve an artifact, check its
-  name on https://start.spring.io (starters were renamed in Boot 4).
-- The Config Server reads `../config-repo`: start it from the repository root or from its own folder.
-- Database schemas are created by `ddl-auto: update` for now. Move to Flyway migrations before the demo.
+- `docs/METIER_AVANCE.md` lists the business rules covered by the services.
+- `docs/postman/DigiBank_All_Services.postman_collection.json` contains the main API requests.
+- `docs/postman/DigiBank_Loan_Credit_Service.postman_collection.json` has loan-specific examples.
+- `infra/mysql/init.sql` and `infra/postgres/init.sql` create the local service databases on the first database startup.
+- The project currently has eight business services. There is no Financial Management service in the build; older planning notes may still mention one.
+- The local database passwords and Keycloak admin password are deliberately simple for a classroom demo. Change them before using the stack outside a local environment.
+
+## Branch and release checklist
+
+The current working branch is `integrationFinale`. The evaluation handout asks for the final release on `main` with tag `v2.0`; before submitting, merge the reviewed changes to `main` and create the tag there:
+
+```powershell
+git switch main
+git pull
+git merge integrationFinale
+git tag v2.0
+git push origin main
+git push origin v2.0
+```
+
+Add the repository link, tag, presentation link, team members, and each student's service assignment to the course submission as requested.

@@ -1,77 +1,491 @@
-# Infrastructure only: databases, Kafka, Keycloak. Spring services run from the IDE / Maven.
+name: digibank
+
+x-spring-environment: &spring-environment
+  SPRING_CONFIG_IMPORT: optional:configserver:http://config-server:8888
+  EUREKA_SERVER_URL: http://discovery-server:8761/eureka/
+  KEYCLOAK_ISSUER_URI: http://localhost:8180/realms/digibank
+  SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/digibank/protocol/openid-connect/certs
+  KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+
+x-spring-service: &spring-service
+  restart: unless-stopped
+  networks:
+    - digibank
+
 services:
   mysql:
     image: mysql:8.4
-    container_name: digibank-mysql
     environment:
-      MYSQL_ROOT_PASSWORD: root
-      MYSQL_USER: digibank
-      MYSQL_PASSWORD: digibank
-    ports: ["3307:3306"]
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+      MYSQL_USER: ${MYSQL_USER:-digibank}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-digibank}
+    ports:
+      - "3307:3306"
     volumes:
       - mysql-data:/var/lib/mysql
       - ./infra/mysql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    networks:
+      - digibank
 
   postgres:
     image: postgres:17
-    container_name: digibank-postgres
     environment:
-      POSTGRES_USER: digibank
-      POSTGRES_PASSWORD: digibank
-    ports: ["5432:5432"]
+      POSTGRES_USER: ${POSTGRES_USER:-digibank}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-digibank}
+    ports:
+      - "5432:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
       - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
-
-  pgadmin:
-    image: dpage/pgadmin4:latest
-    container_name: digibank-pgadmin
-    environment:
-      PGADMIN_DEFAULT_EMAIL: admin@digibank.com
-      PGADMIN_DEFAULT_PASSWORD: admin
-    ports: ["5050:80"]
-    depends_on:
-      - postgres
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    networks:
+      - digibank
 
   mongo:
     image: mongo:8.0
-    container_name: digibank-mongo
     environment:
-      MONGO_INITDB_ROOT_USERNAME: digibank
-      MONGO_INITDB_ROOT_PASSWORD: digibank
-    ports: ["27017:27017"]
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER:-digibank}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:-digibank}
+    ports:
+      - "27017:27017"
     volumes:
       - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet --username $$MONGO_INITDB_ROOT_USERNAME --password $$MONGO_INITDB_ROOT_PASSWORD --authenticationDatabase admin --eval 'db.runCommand({ ping: 1 }).ok' localhost:27017/admin | grep 1"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+    networks:
+      - digibank
 
   kafka:
     image: apache/kafka:4.0.0
-    container_name: digibank-kafka
-    ports: ["9092:9092"]
+    ports:
+      - "9092:29092"
     environment:
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
-      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
-      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
+      KAFKA_LISTENERS: INTERNAL://:9092,EXTERNAL://:29092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,EXTERNAL://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
       KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
       KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    networks:
+      - digibank
 
   keycloak:
     image: quay.io/keycloak/keycloak:26.8.0
-    container_name: digibank-keycloak
-    command: start-dev --import-realm
+    command: start-dev --import-realm --health-enabled=true
     environment:
-      KC_BOOTSTRAP_ADMIN_USERNAME: admin
-      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
-    ports: ["8180:8080"]
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+    ports:
+      - "8180:8080"
     volumes:
       - ./infra/keycloak:/opt/keycloak/data/import:ro
+      - keycloak-data:/opt/keycloak/data
+    restart: unless-stopped
+    networks:
+      - digibank
+
+  discovery-server:
+    <<: *spring-service
+    build:
+      context: .
+      dockerfile: Dockerfile.service
+      args:
+        MODULE_PATH: discovery-server
+        APP_JAR: discovery-server/target/discovery-server-1.0.0-SNAPSHOT.jar
+    ports:
+      - "8761:8761"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8761/actuator/health >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 45s
+
+  config-server:
+    <<: *spring-service
+    build:
+      context: .
+      dockerfile: Dockerfile.service
+      args:
+        MODULE_PATH: config-server
+        APP_JAR: config-server/target/config-server-1.0.0-SNAPSHOT.jar
+    environment:
+      SPRING_CLOUD_CONFIG_SERVER_NATIVE_SEARCH_LOCATIONS: file:/config-repo
+      EUREKA_SERVER_URL: http://discovery-server:8761/eureka/
+    volumes:
+      - ./config-repo:/config-repo:ro
+    depends_on:
+      discovery-server:
+        condition: service_healthy
+    expose:
+      - "8888"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8888/actuator/health >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 45s
+
+  user-service:
+    <<: *spring-service
+    build:
+      context: .
+      dockerfile: Dockerfile.service
+      args:
+        MODULE_PATH: services/user-service
+        APP_JAR: services/user-service/target/user-service-1.0.0-SNAPSHOT.jar
+    environment:
+      <<: *spring-environment
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/user_db?useSSL=false&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: ${MYSQL_USER:-digibank}
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD:-digibank}
+    depends_on:
+      mysql:
+        condition: service_healthy
+      kafka:
+        condition: service_started
+      discovery-server:
+        condition: service_healthy
+      config-server:
+        condition: service_healthy
+    expose:
+      - "8081"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8081/actuator/health >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 60s
+
+  kyc-service:
+    <<: *spring-service
+    build:
+      context: .
+      dockerfile: Dockerfile.service
+      args:
+        MODULE_PATH: services/kyc-service
+        APP_JAR: services/kyc-service/target/kyc-service-1.0.0-SNAPSHOT.jar
+    environment:
+      <<: *spring-environment
+      SPRING_MONGODB_URI: mongodb://${MONGO_USER:-digibank}:${MONGO_PASSWORD:-digibank}@mongo:27017/kyc_db?authSource=admin
+      KYC_STORAGE_DIR: /data/kyc-documents
+    volumes:
+      - kyc-documents:/data/kyc-documents
+    depends_on:
+      mongo:
+        condition: service_healthy
+      kafka:
+        condition: service_started
+      discovery-server:
+        condition: service_healthy
+      config-server:
+        condition: service_healthy
+      user-service:
+        condition: service_healthy
+    expose:
+      - "8082"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8082/actuator/health >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 60s
+
+  bank-account-service:
+    <<: *spring-service
+    build:
+      context: .
+      dockerfile: Dockerfile.service
+      args:
+        MODULE_PATH: services/bank-account-service
+        APP_JAR: services/bank-account-service/target/bank-account-service-1.0.0-SNAPSHOT.jar
+    environment:
+      <<: *spring-environment
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/bank_db
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-digibank}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-digibank}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_started
+      discovery-server:
+        condition: service_healthy
+      config-server:
+        condition: service_healthy
+    expose:
+      - "8083"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8083/actuator/health >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 60s
+
+  transaction-service:
+    <<: *spring-service
+    build:
+      context: .
+      dockerfile: Dockerfile.service
+      args:
+        MODULE_PATH: services/transaction-service
+        APP_JAR: services/transaction-service/target/transaction-service-1.0.0-SNAPSHOT.jar
+    environment:
+      <<: *spring-environment
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/transaction_db
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-digibank}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-digibank}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_started
+      discovery-server:
+        condition: service_healthy
+      config-server:
+        condition: service_healthy
+      bank-account-service:
+        condition: service_healthy
+    expose:
+      - "8084"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8084/actuator/health >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 60s
+
+  card-payment-service:
+    <<: *spring-service
+    build:
+      context: .
+      dockerfile: Dockerfile.service
+      args:
+        MODULE_PATH: services/card-payment-service
+        APP_JAR: services/card-payment-service/target/card-payment-service-1.0.0-SNAPSHOT.jar
+    environment:
+      <<: *spring-environment
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/card_db?useSSL=false&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: ${MYSQL_USER:-digibank}
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD:-digibank}
+    depends_on:
+      mysql:
+        condition: service_healthy
+      kafka:
+        condition: service_started
+      discovery-server:
+        condition: service_healthy
+      config-server:
+        condition: service_healthy
+      bank-account-service:
+        condition: service_healthy
+    expose:
+      - "8085"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8085/actuator/health >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 60s
+
+  loan-credit-service:
+    <<: *spring-service
+    build:
+      context: .
+      dockerfile: Dockerfile.service
+      args:
+        MODULE_PATH: services/loan-credit-service
+        APP_JAR: services/loan-credit-service/target/loan-credit-service-1.0.0-SNAPSHOT.jar
+    environment:
+      <<: *spring-environment
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/loan_db
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-digibank}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-digibank}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_started
+      discovery-server:
+        condition: service_healthy
+      config-server:
+        condition: service_healthy
+      bank-account-service:
+        condition: service_healthy
+      kyc-service:
+        condition: service_healthy
+    expose:
+      - "8086"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8086/actuator/health >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 60s
+
+  notification-alert-service:
+    <<: *spring-service
+    build:
+      context: .
+      dockerfile: Dockerfile.service
+      args:
+        MODULE_PATH: services/notification-alert-service
+        APP_JAR: services/notification-alert-service/target/notification-alert-service-1.0.0-SNAPSHOT.jar
+    environment:
+      <<: *spring-environment
+      EUREKA_INSTANCE_HOSTNAME: notification-alert-service
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/notification_db
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-digibank}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-digibank}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_started
+      discovery-server:
+        condition: service_healthy
+      config-server:
+        condition: service_healthy
+    expose:
+      - "8087"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8087/actuator/health >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 60s
+
+  ai-assistant-service:
+    <<: *spring-service
+    build:
+      context: .
+      dockerfile: Dockerfile.service
+      args:
+        MODULE_PATH: services/ai-assistant-service
+        APP_JAR: services/ai-assistant-service/target/ai-assistant-service-1.0.0-SNAPSHOT.jar
+    environment:
+      <<: *spring-environment
+      SPRING_DATA_MONGODB_URI: mongodb://${MONGO_USER:-digibank}:${MONGO_PASSWORD:-digibank}@mongo:27017/ai_db?authSource=admin
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.8-flash}
+    depends_on:
+      mongo:
+        condition: service_healthy
+      kafka:
+        condition: service_started
+      discovery-server:
+        condition: service_healthy
+      config-server:
+        condition: service_healthy
+    expose:
+      - "8088"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8088/actuator/health >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 60s
+
+  api-gateway:
+    <<: *spring-service
+    build:
+      context: .
+      dockerfile: Dockerfile.service
+      args:
+        MODULE_PATH: api-gateway
+        APP_JAR: api-gateway/target/api-gateway-1.0.0-SNAPSHOT.jar
+    environment:
+      <<: *spring-environment
+    ports:
+      - "8080:8080"
+    depends_on:
+      discovery-server:
+        condition: service_healthy
+      config-server:
+        condition: service_healthy
+      user-service:
+        condition: service_healthy
+      kyc-service:
+        condition: service_healthy
+      bank-account-service:
+        condition: service_healthy
+      transaction-service:
+        condition: service_healthy
+      card-payment-service:
+        condition: service_healthy
+      loan-credit-service:
+        condition: service_healthy
+      notification-alert-service:
+        condition: service_healthy
+      ai-assistant-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/actuator/health >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 60s
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_KEYCLOAK_ISSUER: http://localhost:8180/realms/digibank
+        VITE_KEYCLOAK_CLIENT_ID: digibank-frontend
+    ports:
+      - "5173:80"
+    depends_on:
+      api-gateway:
+        condition: service_healthy
+      keycloak:
+        condition: service_started
+    restart: unless-stopped
+    networks:
+      - digibank
+
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:-admin@digibank.com}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:-admin}
+    ports:
+      - "5050:80"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - digibank
+
+networks:
+  digibank:
+    name: digibank-network
 
 volumes:
   mysql-data:
   postgres-data:
   mongo-data:
+  kafka-data:
+  keycloak-data:
+  kyc-documents:

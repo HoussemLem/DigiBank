@@ -1,8 +1,8 @@
 spring:
   datasource:
-    url: jdbc:postgresql://localhost:5432/loan_db
-    username: digibank
-    password: digibank
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/loan_db}
+    username: ${SPRING_DATASOURCE_USERNAME:digibank}
+    password: ${SPRING_DATASOURCE_PASSWORD:digibank}
   jpa:
     hibernate:
       ddl-auto: update

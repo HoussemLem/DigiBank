@@ -1,0 +1,15 @@
+FROM maven:3.9.9-eclipse-temurin-17 AS build
+WORKDIR /workspace
+COPY . .
+ARG MODULE_PATH
+ARG APP_JAR
+RUN mvn -B -pl "${MODULE_PATH}" -am package -DskipTests
+
+FROM eclipse-temurin:17-jre-jammy
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+ARG APP_JAR
+COPY --from=build /workspace/${APP_JAR} /app/app.jar
+ENTRYPOINT ["java", "-jar", "/app/app.jar"]

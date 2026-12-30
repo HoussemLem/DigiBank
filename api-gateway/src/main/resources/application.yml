@@ -10,6 +10,7 @@ spring:
       resourceserver:
         jwt:
           issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/digibank}
+          jwk-set-uri: ${SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI:http://localhost:8180/realms/digibank/protocol/openid-connect/certs}
   cloud:
     gateway:
       server:
@@ -28,3 +29,25 @@ eureka:
   client:
     service-url:
       defaultZone: ${EUREKA_SERVER_URL:http://localhost:8761/eureka/}
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    display-request-duration: true
+    urls:
+      - name: User service
+        url: /v3/api-docs/user-service
+      - name: KYC service
+        url: /v3/api-docs/kyc-service
+      - name: Bank account service
+        url: /v3/api-docs/bank-account-service
+      - name: Transaction service
+        url: /v3/api-docs/transaction-service
+      - name: Card and payment service
+        url: /v3/api-docs/card-payment-service
+      - name: Loan and credit service
+        url: /v3/api-docs/loan-credit-service
+      - name: Notification and alert service
+        url: /v3/api-docs/notification-alert-service
+      - name: AI assistant service
+        url: /v3/api-docs/ai-assistant-service
